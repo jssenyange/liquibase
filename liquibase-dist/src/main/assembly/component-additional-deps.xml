@@ -52,5 +52,19 @@
         		<exclude>org.liquibase:liquibase-standard:jar:</exclude> <!-- from liquibase-core  -->
             </excludes>
 		    </dependencySet>
+        <!-- the database drivers that the parent pom has for the tests, without what only their optional features need -->
+        <dependencySet>
+            <outputFileNameMapping>${artifact.artifactId}${dashClassifier?}.${artifact.extension}</outputFileNameMapping>
+            <outputDirectory>lib</outputDirectory>
+            <useProjectArtifact>false</useProjectArtifact>
+            <useTransitiveDependencies>false</useTransitiveDependencies>
+            <useStrictFiltering>true</useStrictFiltering>
+            <scope>test</scope>
+            <includes>
+                <include>com.microsoft.sqlserver:mssql-jdbc:jar:</include>
+                <include>com.mysql:mysql-connector-j:jar:</include>
+                <include>org.postgresql:postgresql:jar:</include>
+            </includes>
+        </dependencySet>
     </dependencySets>
 </component>

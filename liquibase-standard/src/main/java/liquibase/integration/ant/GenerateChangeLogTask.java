@@ -6,7 +6,9 @@ import liquibase.database.Database;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.StandardObjectChangeFilter;
 import liquibase.diff.output.changelog.DiffToChangeLog;
+import liquibase.diff.output.changelog.portable.ChangelogOutputOptions;
 import liquibase.exception.CommandExecutionException;
+import liquibase.exception.CommandValidationException;
 import liquibase.exception.DatabaseException;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.integration.ant.type.ChangeLogOutputFile;
@@ -42,6 +44,20 @@ public class GenerateChangeLogTask extends BaseLiquibaseTask {
     @Setter
     @Getter
     private String excludeObjects;
+    /** Skip a changeset when what it creates exists. */
+    @Setter
+    private Boolean changesetGuards;
+    /** Name changesets after the objects they create. */
+    @Setter
+    private Boolean stableIds;
+    /** Comma separated types of database to support as well: mssql, mysql, postgresql. */
+    @Setter
+    private String targetDatabases;
+    /** Kinds of object to have translated for them, or "all". */
+    @Setter
+    private String translateObjects;
+    @Setter
+    private String translationModel;
 
     @Override
 	public void executeWithLiquibaseClassloader() throws BuildException {
@@ -105,6 +121,13 @@ public class GenerateChangeLogTask extends BaseLiquibaseTask {
             diffOutputControl.setObjectChangeFilter(new StandardObjectChangeFilter(StandardObjectChangeFilter.FilterType.INCLUDE, includeObjects));
         }
 
+        try {
+            ChangelogOutputOptions options = ChangelogOutputOptions.of(changesetGuards, stableIds, targetDatabases, translateObjects, translationModel);
+            options.validate(null, false, null);
+            diffOutputControl.setChangelogOutputOptions(options);
+        } catch (CommandValidationException e) {
+            throw new BuildException(e.getMessage(), e);
+        }
         return diffOutputControl;
     }
 

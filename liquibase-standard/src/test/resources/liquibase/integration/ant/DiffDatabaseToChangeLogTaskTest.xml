@@ -45,6 +45,16 @@
         <au:assertFileExists file="${temp.dir}/diff-changelog.xml"/>
     </target>
 
+    <target name="testDiffDatabaseToChangeLogOptions">
+        <au:expectfailure expectedMessage="Invalid value for --target-databases: oracle. Supported are mssql, mysql, postgresql">
+            <lb:diffDatabaseToChangeLog targetDatabases="oracle" includeSchema="false" includeCatalog="false">
+                <lb:database driver="${jdbc.driver}" url="${db1.jdbc.url}" user="${db.user}" password="${db.password}"/>
+                <lb:referenceDatabase driver="${jdbc.driver}" url="${db2.jdbc.url}" user="${db.user}" password="${db.password}"/>
+                <lb:xml outputFile="${temp.dir}/diff-changelog.xml" encoding="UTF-8"/>
+            </lb:diffDatabaseToChangeLog>
+        </au:expectfailure>
+    </target>
+
     <target name="testDiffDatabaseToChangeLogYamlOutput">
         <lb:diffDatabaseToChangeLog>
             <lb:database driver="${jdbc.driver}" url="${db1.jdbc.url}" user="${db.user}" password="${db.password}"/>

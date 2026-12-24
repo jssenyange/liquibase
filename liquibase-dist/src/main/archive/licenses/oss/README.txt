@@ -68,3 +68,27 @@ Mozilla Public License 2.0 (MPL)
 com.h2database:h2:2.2.224
   H2 Database Engine
   Copyright 2004-2023 H2 Group. Multiple-Licensed under the MPL 2.0
+
+
+BSD 2-Clause License (https://opensource.org/licenses/BSD-2-Clause)
+===================================================================
+
+org.postgresql:postgresql
+  PostgreSQL JDBC Driver
+  Copyright (c) 1997, PostgreSQL Global Development Group. The license text is in the jar.
+
+
+MIT License (https://opensource.org/licenses/MIT)
+=================================================
+
+com.microsoft.sqlserver:mssql-jdbc
+  Microsoft JDBC Driver for SQL Server
+  Copyright (c) Microsoft Corporation
+
+
+GNU General Public License, Version 2, with the Universal FOSS Exception (https://oss.oracle.com/licenses/universal-foss-exception/)
+===================================================================================================================================
+
+com.mysql:mysql-connector-j
+  MySQL Connector/J
+  Copyright (c) Oracle and/or its affiliates. Source code: https://github.com/mysql/mysql-connector-j

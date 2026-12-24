@@ -1,9 +1,12 @@
 package liquibase.integration.ant;
 
+import liquibase.command.core.helpers.PreCompareCommandStep;
 import liquibase.diff.DiffResult;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.StandardObjectChangeFilter;
 import liquibase.diff.output.changelog.DiffToChangeLog;
+import liquibase.diff.output.changelog.portable.ChangelogOutputOptions;
+import liquibase.exception.CommandValidationException;
 import liquibase.exception.DatabaseException;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.integration.ant.type.ChangeLogOutputFile;
@@ -38,6 +41,25 @@ public class DiffDatabaseToChangeLogTask extends AbstractDatabaseDiffTask {
     @Setter
     @Getter
     private String excludeObjects;
+    /** Skip a changeset when what it creates exists. */
+    @Setter
+    private Boolean changesetGuards;
+    /** Name changesets after the objects they create. */
+    @Setter
+    private Boolean stableIds;
+    /** Comma separated types of database to support as well: mssql, mysql, postgresql. */
+    @Setter
+    private String targetDatabases;
+    /** Kinds of object to have translated for them, or "all". */
+    @Setter
+    private String translateObjects;
+    @Setter
+    private String translationModel;
+
+    @Override
+    public String getDiffTypes() {
+        return super.getDiffTypes() == null ? PreCompareCommandStep.defaultChangelogTypes() : super.getDiffTypes();
+    }
 
     @Override
     protected void executeWithLiquibaseClassloader() throws BuildException {
@@ -50,6 +72,7 @@ public class DiffDatabaseToChangeLogTask extends AbstractDatabaseDiffTask {
                 printStream = new PrintStream(outputFile.getOutputStream(), true, encoding);
                 DiffResult diffResult = getDiffResult();
                 DiffOutputControl diffOutputControl = getDiffOutputControl();
+                diffOutputControl.getChangelogOutputOptions().validateDatabases(diffResult.getReferenceSnapshot().getDatabase(), diffResult.getComparisonSnapshot().getDatabase());
                 DiffToChangeLog diffToChangeLog = new DiffToChangeLog(diffResult, diffOutputControl);
                 diffToChangeLog.print(printStream, changeLogSerializer);
             } catch (UnsupportedEncodingException e) {
@@ -58,7 +81,7 @@ public class DiffDatabaseToChangeLogTask extends AbstractDatabaseDiffTask {
                 throw new BuildException("Unable to diff databases to change log file. Error creating output stream.", e);
             } catch (ParserConfigurationException e) {
                 throw new BuildException("Unable to diff databases to change log file. Error configuring parser.", e);
-            } catch (DatabaseException e) {
+            } catch (DatabaseException | CommandValidationException e) {
                 throw new BuildException("Unable to diff databases to change log file: " + e.getMessage(), e);
             } finally {
                 FileUtils.close(printStream);
@@ -93,6 +116,13 @@ public class DiffDatabaseToChangeLogTask extends AbstractDatabaseDiffTask {
             diffOutputControl.setObjectChangeFilter(new StandardObjectChangeFilter(StandardObjectChangeFilter.FilterType.INCLUDE, includeObjects));
         }
 
+        try {
+            ChangelogOutputOptions options = ChangelogOutputOptions.of(changesetGuards, stableIds, targetDatabases, translateObjects, translationModel);
+            options.validate(null, includeSchema || includeCatalog, null);
+            diffOutputControl.setChangelogOutputOptions(options);
+        } catch (CommandValidationException e) {
+            throw new BuildException(e.getMessage(), e);
+        }
         return diffOutputControl;
     }
 

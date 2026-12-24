@@ -11,6 +11,7 @@ import liquibase.database.core.SybaseDatabase;
 import liquibase.database.core.SybaseASADatabase;
 import liquibase.database.jvm.JdbcConnection;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
+import liquibase.diff.output.changelog.portable.ConstraintOptions;
 import liquibase.exception.DatabaseException;
 import liquibase.snapshot.CachedRow;
 import liquibase.snapshot.DatabaseSnapshot;
@@ -172,6 +173,12 @@ public class ForeignKeySnapshotGenerator extends JdbcSnapshotGenerator {
                     throw new RuntimeException("Unknown deferrability result: " + deferrability);
                 }
                 setValidateOptionIfAvailable(database, foreignKey, row);
+                if (database instanceof MSSQLDatabase && Boolean.TRUE.equals(row.getBoolean("IS_DISABLED"))) {
+                    foreignKey.setAttribute(ConstraintOptions.DISABLED, true);
+                }
+                if (database instanceof MSSQLDatabase && Boolean.TRUE.equals(row.getBoolean("IS_NOT_TRUSTED"))) {
+                    foreignKey.setAttribute(ConstraintOptions.NOT_TRUSTED, true);
+                }
 
                 Index exampleIndex = new Index().setRelation(foreignKey.getForeignKeyTable());
                 exampleIndex.getColumns().addAll(foreignKey.getForeignKeyColumns());

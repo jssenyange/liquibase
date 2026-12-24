@@ -24,7 +24,8 @@ public class StopChange extends AbstractChange {
         return true;
     }
 
-    @DatabaseChangeProperty(description = "Message to send to output when execution stops", exampleValue = "What just happened???")
+    @DatabaseChangeProperty(description = "Message to send to output when execution stops", exampleValue = "What just happened???",
+        serializationType = SerializationType.DIRECT_VALUE)
     public String getMessage() {
         return message;
     }

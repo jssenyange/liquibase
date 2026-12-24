@@ -12,6 +12,7 @@ import org.apache.commons.lang3.StringUtils;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -43,8 +44,8 @@ public class TimeType extends LiquibaseDataType {
         if (database instanceof MySQLDatabase) {
             boolean supportsParameters = true;
             try {
-                supportsParameters = (database.getDatabaseMajorVersion() >= 5) && (database.getDatabaseMinorVersion()
-                        >= 6) && (((MySQLDatabase) database).getDatabasePatchVersion() >= 4);
+                int[] version = {database.getDatabaseMajorVersion(), database.getDatabaseMinorVersion(), ((MySQLDatabase) database).getDatabasePatchVersion()};
+                supportsParameters = Arrays.compare(version, new int[]{5, 6, 4}) >= 0;
             } catch (Exception ignore) {
                 //assume supports parameters
             }

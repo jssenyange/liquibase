@@ -144,7 +144,7 @@ public class StandardObjectChangeFilter implements ObjectChangeFilter {
                 matches = false;
             }
             if (matches == null) {
-                matches = (object.getName() != null) && nameMatcher.matcher(object.getName()).matches();
+                matches = ((object.getName() != null) && nameMatcher.matcher(object.getName()).matches()) || matchesRoutineName(object);
             }
 
             if (!matches) {
@@ -166,8 +166,31 @@ public class StandardObjectChangeFilter implements ObjectChangeFilter {
                 if (object instanceof Data) {
                     return matches(((Data) object).getTable());
                 }
+                if (object instanceof Trigger) {
+                    return matchesTable(((Trigger) object).getTableName());
+                }
+                if (object instanceof CheckConstraint) {
+                    return matchesTable(((CheckConstraint) object).getTableName());
+                }
             }
             return matches;
+        }
+
+        private boolean matchesTable(String tableName) {
+            return tableName != null && matches(new Table().setName(tableName));
+        }
+
+        /**
+         * Where routines can be overloaded their name includes the argument types, which a filter shouldn't have to list.
+         */
+        private boolean matchesRoutineName(DatabaseObject object) {
+            String name = null;
+            if (object instanceof Function) {
+                name = ((Function) object).getFunctionName();
+            } else if (object instanceof StoredProcedure) {
+                name = StoredProcedure.getProcedureName(object);
+            }
+            return name != null && nameMatcher.matcher(name).matches();
         }
     }
 }

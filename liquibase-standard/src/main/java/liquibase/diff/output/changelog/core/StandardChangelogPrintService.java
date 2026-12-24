@@ -3,12 +3,13 @@ package liquibase.diff.output.changelog.core;
 import liquibase.GlobalConfiguration;
 import liquibase.Scope;
 import liquibase.changelog.ChangeLogChild;
-import liquibase.changelog.ChangeSet;
 import liquibase.diff.output.changelog.DiffToChangeLog;
 import liquibase.exception.DatabaseException;
 import liquibase.resource.OpenOptions;
 import liquibase.resource.Resource;
 import liquibase.serializer.ChangeLogSerializer;
+import liquibase.serializer.core.json.JsonChangeLogSerializer;
+import liquibase.serializer.core.yaml.YamlChangeLogSerializer;
 import liquibase.util.StreamUtil;
 
 import javax.xml.parsers.ParserConfigurationException;
@@ -16,8 +17,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  *
@@ -26,6 +28,9 @@ import java.util.List;
  *
  */
 public class StandardChangelogPrintService implements ChangelogPrintService {
+    private static final Pattern LEADING_PROPERTIES = Pattern.compile("(?:\\s*<property\\b[^>]*/>)*");
+    private static final Pattern BEFORE_PROPERTIES = Pattern.compile("(?s)<databaseChangeLog\\b[^>]*>(?:(?:\\s*<!--.*?-->)*\\s*<removeChangeSetProperty\\b[^>]*?(?:/>|>\\s*</removeChangeSetProperty>))*");
+
     protected DiffToChangeLog diffToChangeLog;
     public StandardChangelogPrintService() {
     }
@@ -54,10 +59,7 @@ public class StandardChangelogPrintService implements ChangelogPrintService {
      */
     @Override
     public void printNew(ChangeLogSerializer changeLogSerializer, Resource file) throws ParserConfigurationException, IOException, DatabaseException {
-        List<ChangeSet> changeSets = diffToChangeLog.generateChangeSets();
-        List<ChangeLogChild> changeLogChildren = new ArrayList<>(changeSets);
-
-        printChangeSets(changeLogSerializer, file, changeLogChildren, new OpenOptions());
+        printChangeSets(changeLogSerializer, file, diffToChangeLog.generateChildren(), new OpenOptions());
     }
 
     /**
@@ -86,7 +88,14 @@ public class StandardChangelogPrintService implements ChangelogPrintService {
         } else {
             // read existing file
             Scope.getCurrentScope().getLog(getClass()).info(file.getUri() + " exists, appending");
-            fileContents = new StringBuilder(StreamUtil.readStreamAsString(file.openInputStream()));
+            fileContents = new StringBuilder(StreamUtil.readStreamAsString(file.openInputStream(), GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue()));
+
+            if (changeLogSerializer instanceof YamlChangeLogSerializer) {
+                boolean json = changeLogSerializer instanceof JsonChangeLogSerializer;
+                String contents = fileContents.toString();
+                write(file, json ? ChangelogAppender.appendJson(contents, xml) : ChangelogAppender.appendYaml(contents, xml));
+                return;
+            }
 
             String innerXml = xml.replaceFirst("(?ms).*<databaseChangeLog[^>]*>", "");
 
@@ -100,16 +109,32 @@ public class StandardChangelogPrintService implements ChangelogPrintService {
             // insert new XML
             int endTagIndex = fileContents.indexOf(DiffToChangeLog.DATABASE_CHANGE_LOG_CLOSING_XML_TAG);
             if (endTagIndex == -1) {
+                if (fileContents.length() > 0 && fileContents.charAt(fileContents.length() - 1) != '\n') {
+                    fileContents.append(GlobalConfiguration.OUTPUT_LINE_SEPARATOR.getCurrentValue());
+                }
                 fileContents.append(xml);
             } else {
                 String lineSeparator = GlobalConfiguration.OUTPUT_LINE_SEPARATOR.getCurrentValue();
                 String toInsert = "    " + innerXml + lineSeparator;
-                fileContents.insert(endTagIndex, toInsert);
+                Matcher properties = LEADING_PROPERTIES.matcher(innerXml);
+                Matcher start = BEFORE_PROPERTIES.matcher(fileContents);
+                if (properties.lookingAt() && !properties.group().isBlank() && start.find()) {
+                    // they aren't allowed after a changeset
+                    toInsert = "    " + innerXml.substring(properties.end()).trim() + lineSeparator;
+                    fileContents.insert(endTagIndex, toInsert);
+                    fileContents.insert(start.end(), lineSeparator + "    " + properties.group().trim());
+                } else {
+                    fileContents.insert(endTagIndex, toInsert);
+                }
             }
         }
 
+        write(file, fileContents.toString());
+    }
+
+    private static void write(Resource file, String contents) throws IOException {
         try (OutputStream outputStream = file.openOutputStream(new OpenOptions())) {
-            outputStream.write(fileContents.toString().getBytes());
+            outputStream.write(contents.getBytes(GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue()));
         }
     }
 

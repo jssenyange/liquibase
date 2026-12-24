@@ -3,6 +3,7 @@ package liquibase.integration.ant;
 import liquibase.CatalogAndSchema;
 import liquibase.Liquibase;
 import liquibase.database.Database;
+import liquibase.diff.DiffGeneratorFactory;
 import liquibase.diff.DiffResult;
 import liquibase.diff.compare.CompareControl;
 import liquibase.exception.LiquibaseException;
@@ -36,7 +37,7 @@ public abstract class AbstractDatabaseDiffTask extends BaseLiquibaseTask {
         DatabaseSnapshot referenceSnapshot;
         try {
             referenceSnapshot = snapshotGeneratorFactory.createSnapshot(referenceDatabase.getDefaultSchema(),
-                    referenceDatabase, new SnapshotControl(referenceDatabase, diffTypes));
+                    referenceDatabase, new SnapshotControl(referenceDatabase, getDiffTypes()));
         } catch (LiquibaseException e) {
             throw new BuildException("Unable to create a DatabaseSnapshot: " + e.getMessage(), e);
         }
@@ -44,10 +45,19 @@ public abstract class AbstractDatabaseDiffTask extends BaseLiquibaseTask {
         CompareControl compareControl = new CompareControl(schemaComparisons, referenceSnapshot.getSnapshotControl().getTypesToInclude());
 
         try {
-            return liquibase.diff(referenceDatabase, targetDatabase, compareControl);
+            return DiffGeneratorFactory.getInstance().compare(referenceDatabase, targetDatabase, createSnapshotControl(referenceDatabase), createSnapshotControl(targetDatabase), compareControl);
         } catch (LiquibaseException e) {
             throw new BuildException("Unable to diff databases: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Reads the types to compare, and always the standard ones, which others can depend on.
+     */
+    private SnapshotControl createSnapshotControl(Database database) {
+        SnapshotControl control = new SnapshotControl(database);
+        new SnapshotControl(database, getDiffTypes()).getTypesToInclude().forEach(type -> control.addType(type, database));
+        return control;
     }
 
     @Override

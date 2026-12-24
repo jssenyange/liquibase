@@ -7,6 +7,7 @@ import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
 import liquibase.diff.output.changelog.MissingObjectChangeGenerator;
+import liquibase.diff.output.changelog.portable.ConstraintOptions;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.core.*;
 import liquibase.util.StringUtil;
@@ -98,6 +99,9 @@ public class MissingForeignKeyChangeGenerator extends AbstractChangeGenerator im
             control.setAlreadyHandledMissing(backingIndex);
         }
 
-        return new Change[] { change };
+        if (control.getChangelogOutputOptions() == null) {
+            return new Change[]{change}; // only the changelog commands write it in SQL when it has options
+        }
+        return ConstraintOptions.apply(change, fk, control, referenceDatabase, comparisonDatabase);
     }
 }

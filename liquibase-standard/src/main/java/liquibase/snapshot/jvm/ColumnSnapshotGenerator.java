@@ -42,6 +42,8 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
     private static final String MYSQL_DEFAULT_GENERATED = "DEFAULT_GENERATED";
     private static final String GENERATED_ALWAYS_AS = "GENERATED ALWAYS AS ";
     private static final String YES_VALUE = "YES";
+    /** Set once the quotes around a default value are gone, because the same row can be read again. */
+    private static final String IS_LITERAL_DEFAULT = "LIQUIBASE_IS_LITERAL_DEFAULT";
     private static final String IS_GENERATED_COLUMN = "IS_GENERATEDCOLUMN";
 
     private final ColumnAutoIncrementService columnAutoIncrementService = new ColumnAutoIncrementService();
@@ -316,6 +318,13 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
      * @return a DataType object with detailed information about the type
      * @throws DatabaseException If an error occurs during processing (mostly caused by Exceptions in JDBC calls)
      */
+    /**
+     * PostgreSQL finds a custom type with capitals in its name only when it is written in quotes.
+     */
+    private static String quoteMixedCase(String typeName) {
+        return typeName.equals(typeName.toLowerCase(Locale.ROOT)) || typeName.contains(".") ? typeName : "\"" + typeName + "\"";
+    }
+
     protected DataType readDataType(CachedRow columnMetadataResultSet, Column column, Database database) throws DatabaseException {
 
         if (database instanceof OracleDatabase) {
@@ -362,7 +371,10 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
         String columnTypeName = (String) columnMetadataResultSet.get("TYPE_NAME");
 
         if (database instanceof MSSQLDatabase) {
-            if ("numeric() identity".equalsIgnoreCase(columnTypeName)) {
+            if ("timestamp".equalsIgnoreCase(columnTypeName)) {
+                // The driver's name for a row version number, which has nothing to do with dates
+                return new DataType("rowversion");
+            } else if ("numeric() identity".equalsIgnoreCase(columnTypeName)) {
                 columnTypeName = "numeric";
             } else if ("decimal() identity".equalsIgnoreCase(columnTypeName)) {
                 columnTypeName = "decimal";
@@ -382,7 +394,9 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
             columnTypeName = database.unescapeDataTypeName(columnTypeName);
             // https://www.postgresql.org/message-id/20061016193942.GF23302%40svana.org says that internally array datatypes are defined with an underscore prefix.
             if (columnTypeName.startsWith("_")) {
-                columnTypeName = columnTypeName.replaceFirst("_", "").concat("[]");
+                columnTypeName = quoteMixedCase(columnTypeName.replaceFirst("_", "")).concat("[]");
+            } else {
+                columnTypeName = quoteMixedCase(columnTypeName);
             }
         }
 
@@ -468,6 +482,10 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
                 columnSize = null;
             } else if (columnTypeName.equalsIgnoreCase("numeric") && columnSize.equals(0)) {
                 columnSize = null;
+            } else if (dataType == Types.DISTINCT) {
+                // the size is part of the domain
+                columnSize = null;
+                decimalDigits = null;
             }
 
         }
@@ -514,6 +532,10 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
                 }
             }
 
+            type.setDecimalDigits(null);
+        } else if (database instanceof MySQLDatabase && !(database instanceof MariaDBDatabase) && jdbcType == Types.TIME) {
+            int digits = columnSize == null ? 0 : ((MySQLDatabase) database).getFSPFromTimeType(columnSize, Types.TIME);
+            type.setColumnSize(digits == 0 ? null : digits);
             type.setDecimalDigits(null);
         } else {
             type.setColumnSize(columnSize);
@@ -636,10 +658,23 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
             ) {
                 columnMetadataResultSet.set(COLUMN_DEF_COL,
                         String.format("%s %s", columnMetadataResultSet.get(COLUMN_DEF_COL), extraValue.replace(MYSQL_DEFAULT_GENERATED, "").trim()));
+            } else if (MYSQL_DEFAULT_GENERATED.equals(extraValue) && columnMetadataResultSet.get(COLUMN_DEF_COL) instanceof String
+                    && !((String) columnMetadataResultSet.get(COLUMN_DEF_COL)).toLowerCase(Locale.ENGLISH).startsWith("current_timestamp")) {
+                // an expression, which has to be in parentheses and comes back with its quotes escaped
+                String expression = ((String) columnMetadataResultSet.get(COLUMN_DEF_COL)).replace("\\'", "'");
+                columnMetadataResultSet.set(COLUMN_DEF_COL, new DatabaseFunction("(" + expression + ")"));
             }
         } catch (DatabaseException e) {
             Scope.getCurrentScope().getLog(getClass()).warning("Error fetching extra values", e);
         }
+    }
+
+    private static boolean isExpressionForText(String defaultValue, CachedRow columnMetadataResultSet) {
+        Integer dataType = columnMetadataResultSet.getInt("DATA_TYPE");
+        return dataType != null && (dataType == Types.VARCHAR || dataType == Types.CHAR)
+                && !YES_VALUE.equals(columnMetadataResultSet.get(IS_GENERATED_COLUMN))
+                && !YES_VALUE.equals(columnMetadataResultSet.get(IS_LITERAL_DEFAULT))
+                && !defaultValue.startsWith("'") && !defaultValue.toUpperCase(Locale.ENGLISH).startsWith("NULL");
     }
 
     private void readDefaultValueForPostgresDatabase(CachedRow columnMetadataResultSet, Column columnInfo) {
@@ -651,10 +686,14 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
             Matcher matcher = POSTGRES_STRING_VALUE_PATTERN.matcher((String) defaultValue);
             if (matcher.matches()) {
                 defaultValue = matcher.group(1);
+                columnMetadataResultSet.set(IS_LITERAL_DEFAULT, YES_VALUE);
             } else {
                 matcher = POSTGRES_NUMBER_VALUE_PATTERN.matcher((String) defaultValue);
                 if (matcher.matches()) {
                     defaultValue = matcher.group(1);
+                } else if (isExpressionForText((String) defaultValue, columnMetadataResultSet)) {
+                    // without this it would be taken for the text itself
+                    defaultValue = new DatabaseFunction((String) defaultValue);
                 }
 
             }

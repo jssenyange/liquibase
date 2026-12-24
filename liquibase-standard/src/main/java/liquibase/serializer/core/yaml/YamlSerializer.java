@@ -5,6 +5,9 @@ import liquibase.changelog.ChangeSet;
 import liquibase.changelog.RollbackContainer;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.parser.core.yaml.YamlParser;
+import liquibase.precondition.Precondition;
+import liquibase.precondition.PreconditionLogic;
+import liquibase.precondition.core.PreconditionContainer;
 import liquibase.serializer.LiquibaseSerializable;
 import liquibase.serializer.LiquibaseSerializer;
 import liquibase.serializer.UnwrappedLiquibaseSerializable;
@@ -26,6 +29,7 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -33,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 public abstract class YamlSerializer implements LiquibaseSerializer {
 
@@ -106,6 +111,11 @@ public abstract class YamlSerializer implements LiquibaseSerializer {
         List<String> fieldList = sortFieldList(object);
         for (String field : fieldList) {
             Object value = object.getSerializableFieldValue(field);
+            if (value instanceof PreconditionContainer && object instanceof ChangeSet) {
+                // the parser only recognises this name and layout
+                objectMap.put("preConditions", preconditionsToList((PreconditionContainer) value));
+                continue;
+            }
             if (value != null) {
                 if (value instanceof UnwrappedLiquibaseSerializable) {
                     Map valueMap = (Map) toMap((LiquibaseSerializable) value);
@@ -147,6 +157,30 @@ public abstract class YamlSerializer implements LiquibaseSerializer {
         Map<String, Object> containerMap = new HashMap<>();
         containerMap.put(object.getSerializedObjectName(), objectMap);
         return containerMap;
+    }
+
+    private List<Object> preconditionsToList(PreconditionContainer container) {
+        List<Object> list = new ArrayList<>();
+        for (String field : container.getSerializableFields()) {
+            Object value = container.getSerializableFieldValue(field);
+            if (value != null && !"nestedPreconditions".equals(field)) {
+                list.add(Collections.singletonMap(field, value));
+            }
+        }
+        container.getNestedPreconditions().forEach(nested -> list.add(preconditionToMap(nested)));
+        return list;
+    }
+
+    private Object preconditionToMap(Precondition precondition) {
+        if (precondition instanceof PreconditionContainer) {
+            return Collections.singletonMap(precondition.getName(), preconditionsToList((PreconditionContainer) precondition));
+        }
+        if (precondition instanceof PreconditionLogic) {
+            List<Object> nested = ((PreconditionLogic) precondition).getNestedPreconditions().stream()
+                    .map(this::preconditionToMap).collect(Collectors.toList());
+            return Collections.singletonMap(precondition.getName(), nested);
+        }
+        return toMap(precondition);
     }
 
     private Map<?, ?> handleMap(Object value) {

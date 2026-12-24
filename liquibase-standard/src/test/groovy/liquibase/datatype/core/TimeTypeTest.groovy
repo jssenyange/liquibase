@@ -1,6 +1,7 @@
 package liquibase.datatype.core
 
 import liquibase.database.core.DerbyDatabase
+import liquibase.database.core.MySQLDatabase
 import liquibase.database.core.PostgresDatabase
 import spock.lang.Specification
 import spock.lang.Unroll
@@ -27,5 +28,28 @@ class TimeTypeTest extends Specification {
         "time(2) with time zone" | []      | new PostgresDatabase() | "time(2) WITH TIME ZONE"
         "time"                   | [11, 3] | new PostgresDatabase() | "time(3) WITHOUT TIME ZONE"
         "time with time zone"    | [11, 3] | new PostgresDatabase() | "time(3) WITH TIME ZONE"
+        "time"                   | [2]     | mysql(8, 4, 0)         | "time(2)"
+        "time"                   | [2]     | mysql(5, 6, 4)         | "time(2)"
+        "time"                   | [2]     | mysql(5, 6, 3)         | "time"
+        "time"                   | []      | mysql(8, 4, 0)         | "time"
+    }
+
+    private static MySQLDatabase mysql(int major, int minor, int patch) {
+        return new MySQLDatabase() {
+            @Override
+            int getDatabaseMajorVersion() {
+                return major
+            }
+
+            @Override
+            int getDatabaseMinorVersion() {
+                return minor
+            }
+
+            @Override
+            int getDatabasePatchVersion() {
+                return patch
+            }
+        }
     }
 }

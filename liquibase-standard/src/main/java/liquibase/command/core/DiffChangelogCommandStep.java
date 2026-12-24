@@ -52,6 +52,11 @@ public class DiffChangelogCommandStep extends AbstractChangelogCommandStep {
         builder.addArgument(AbstractChangelogCommandStep.RUN_ON_CHANGE_TYPES_ARG).build();
         builder.addArgument(AbstractChangelogCommandStep.REPLACE_IF_EXISTS_TYPES_ARG).build();
         builder.addArgument(AbstractChangelogCommandStep.SKIP_OBJECT_SORTING).build();
+        builder.addArgument(AbstractChangelogCommandStep.CHANGESET_GUARDS_ARG).build();
+        builder.addArgument(AbstractChangelogCommandStep.STABLE_IDS_ARG).build();
+        builder.addArgument(AbstractChangelogCommandStep.TARGET_DATABASES_ARG).build();
+        builder.addArgument(AbstractChangelogCommandStep.TRANSLATE_OBJECTS_ARG).build();
+        builder.addArgument(AbstractChangelogCommandStep.TRANSLATION_MODEL_ARG).build();
     }
 
     @Override
@@ -86,8 +91,11 @@ public class DiffChangelogCommandStep extends AbstractChangelogCommandStep {
             }
             referenceDatabase.setOutputDefaultSchema(diffOutputControl.getIncludeSchema());
 
+            setChangelogOutputOptions(commandScope, diffOutputControl);
+
             InternalSnapshotCommandStep.logUnsupportedDatabase(referenceDatabase, this.getClass());
             DiffResult diffResult = (DiffResult) resultsBuilder.getResult(DiffCommandStep.DIFF_RESULT.getName());
+            diffOutputControl.getChangelogOutputOptions().validateDatabases(referenceDatabase, diffResult.getComparisonSnapshot().getDatabase());
             PrintStream outputStream = new PrintStream(resultsBuilder.getOutputStream());
 
             ObjectQuotingStrategy originalStrategy = referenceDatabase.getObjectQuotingStrategy();
@@ -129,6 +137,7 @@ public class DiffChangelogCommandStep extends AbstractChangelogCommandStep {
         commandScope.addArgumentValue(DiffCommandStep.FORMAT_ARG, "none");
         validateReplaceIfExistsTypes(commandScope);
         validateRunOnChangeTypes(commandScope);
+        validateChangelogOutputOptions(commandScope, commandScope.getArgumentValue(CHANGELOG_FILE_ARG));
     }
 
     protected DiffToChangeLog createDiffToChangeLogObject(DiffResult diffResult, DiffOutputControl diffOutputControl, boolean skipObjectSorting) {

@@ -1,0 +1,1067 @@
+<?xml version="1.1" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:ext="http://www.liquibase.org/xml/ns/dbchangelog-ext" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog-ext http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-ext.xsd http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <property dbms="postgresql,mysql" name="char" value="char"/>
+    <property dbms="mssql" name="char" value="nchar"/>
+    <property dbms="postgresql" name="float8" value="float8"/>
+    <property dbms="mssql" name="float8" value="float(53)"/>
+    <property dbms="mysql" name="float8" value="double"/>
+    <property dbms="postgresql" name="timestamp_with_time_zone" value="timestamp with time zone"/>
+    <property dbms="mssql" name="timestamp_with_time_zone" value="datetimeoffset(6)"/>
+    <property dbms="mysql" name="timestamp_with_time_zone" value="timestamp(6)"/>
+    <property dbms="postgresql,mysql" name="varchar" value="varchar"/>
+    <property dbms="mssql" name="varchar" value="nvarchar"/>
+    <changeSet author="generated" dbms="postgresql" id="type-Color">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE lower(t.typname) = lower('Color') AND n.nspname = '${database.defaultSchemaName}' AND t.typtype IN ('e', 'd', 'c')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE TYPE "Color" AS ENUM ('Red')</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="type-address-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE lower(t.typname) = lower('address') AND n.nspname = '${database.defaultSchemaName}' AND t.typtype IN ('e', 'd', 'c')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE TYPE "address" AS (street character varying(50), "No" integer)</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="type-email">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE lower(t.typname) = lower('email') AND n.nspname = '${database.defaultSchemaName}' AND t.typtype IN ('e', 'd', 'c')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE DOMAIN "email" AS character varying(100) DEFAULT 'a@b'::character varying NOT NULL CONSTRAINT has_at CHECK (VALUE::text ~~ '%@%'::text)</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="type-mood">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE lower(t.typname) = lower('mood') AND n.nspname = '${database.defaultSchemaName}' AND t.typtype IN ('e', 'd', 'c')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE TYPE "mood" AS ENUM ('sad', 'it''s ok', 'happy')</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="type-percentage">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE lower(t.typname) = lower('percentage') AND n.nspname = '${database.defaultSchemaName}' AND t.typtype IN ('e', 'd', 'c')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE DOMAIN "percentage" AS integer DEFAULT 5 CONSTRAINT percentage_check CHECK (VALUE &gt;= 0 AND VALUE &lt;= 100)</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="type-size">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE lower(t.typname) = lower('size') AND n.nspname = '${database.defaultSchemaName}' AND t.typtype IN ('e', 'd', 'c')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE TYPE "size" AS ENUM ('S', 'it''s')</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql,mssql" id="sequence-order_no">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <sequenceExists sequenceName="order_no"/>
+            </not>
+        </preConditions>
+        <createSequence cacheSize="1" cycle="false" dataType="bigint" incrementBy="1" maxValue="9223372036854775807" minValue="1" sequenceName="order_no" startValue="5"/>
+    </changeSet>
+    <changeSet author="generated" id="table-OrderLine">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <tableExists tableName="OrderLine"/>
+            </not>
+        </preConditions>
+        <createTable tableName="OrderLine">
+            <column name="lineNo" type="INTEGER">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="OrderLine_pkey"/>
+            </column>
+            <column name="order" type="${varchar}(10)"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="generated" id="table-audit">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <tableExists tableName="audit"/>
+            </not>
+        </preConditions>
+        <createTable tableName="audit">
+            <column name="message" type="${varchar}(100)"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="generated" id="table-city">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <tableExists tableName="city"/>
+            </not>
+        </preConditions>
+        <createTable tableName="city">
+            <column autoIncrement="true" name="id" type="INTEGER">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="city_pkey"/>
+            </column>
+            <column name="country_code" type="${char}(2)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValue="x" name="name" type="${varchar}(100)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="function-default_tag-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE lower(p.proname) = lower('default_tag') AND n.nspname = '${database.defaultSchemaName}' AND oidvectortypes(p.proargtypes) = '') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE OR REPLACE FUNCTION "default_tag"()
+ RETURNS character varying
+ LANGUAGE plpgsql
+AS $function$ BEGIN RETURN 'new'; END $function$</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="table-contact-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <tableExists tableName="contact"/>
+            </not>
+        </preConditions>
+        <createTable tableName="contact">
+            <column name="id" type="INTEGER">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="contact_pkey"/>
+            </column>
+            <column name="number" type="EMAIL">
+                <constraints nullable="false"/>
+            </column>
+            <column name="paint" type="&quot;Color&quot;"/>
+            <column name="paints" type="&quot;Color&quot;[]"/>
+            <column defaultValue="happy" name="feels" type="MOOD"/>
+            <column name="home" type="ADDRESS"/>
+            <column defaultValueComputed="default_tag()" name="tag" type="VARCHAR(20)"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="table-contact-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <tableExists tableName="contact"/>
+            </not>
+        </preConditions>
+        <createTable tableName="contact">
+            <column name="id" type="int">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="contact_pkey"/>
+            </column>
+            <column defaultValueComputed="'a@b'" name="number" type="nvarchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="paint" type="nvarchar(3)"/>
+            <column name="paints" type="nvarchar(max)"/>
+            <column defaultValue="happy" name="feels" type="nvarchar(7)"/>
+            <column name="home" type="nvarchar(max)"/>
+            <column name="tag" type="nvarchar(20)"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="table-contact-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <tableExists tableName="contact"/>
+            </not>
+        </preConditions>
+        <createTable tableName="contact">
+            <column name="id" type="int">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="contact_pkey"/>
+            </column>
+            <column defaultValueComputed="'a@b'" name="number" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="paint" type="enum('Red')"/>
+            <column name="paints" type="longtext"/>
+            <column defaultValue="happy" name="feels" type="enum('sad', 'it''s ok', 'happy')"/>
+            <column name="home" type="longtext"/>
+            <column name="tag" type="varchar(20)"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql,mssql" id="check-contact-ck_contact_number">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <or>
+                <and>
+                    <dbms type="mssql"/>
+                    <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'ck_contact_number' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('C')) THEN 1 ELSE 0 END</sqlCheck>
+                </and>
+                <and>
+                    <dbms type="mysql"/>
+                    <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE table_schema = DATABASE() AND table_name = 'contact' AND constraint_type = 'CHECK' AND constraint_name = 'ck_contact_number') THEN 1 ELSE 0 END</sqlCheck>
+                </and>
+            </or>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">ALTER TABLE contact ADD CONSTRAINT ck_contact_number CHECK (number LIKE '%@%')</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="check-contact-ck_contact_paint">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'ck_contact_paint' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('C')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">ALTER TABLE contact ADD CONSTRAINT ck_contact_paint CHECK (paint IN ('Red'))</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="check-contact-ck_contact_feels">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'ck_contact_feels' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('C')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">ALTER TABLE contact ADD CONSTRAINT ck_contact_feels CHECK (feels IN ('sad', 'it''s ok', 'happy'))</sql>
+    </changeSet>
+    <changeSet author="generated" id="table-country">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <tableExists tableName="country"/>
+            </not>
+        </preConditions>
+        <createTable tableName="country">
+            <column name="code" type="${char}(2)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="country_pkey"/>
+            </column>
+            <column name="name" type="${varchar}(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="ntext"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="table-kinds-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <tableExists tableName="kinds"/>
+            </not>
+        </preConditions>
+        <createTable tableName="kinds">
+            <column name="id" type="INTEGER">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="kinds_pkey"/>
+            </column>
+            <column defaultValueBoolean="true" name="flag" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL"/>
+            <column name="exact" type="numeric"/>
+            <column defaultValueComputed="now()" name="moment" type="TIMESTAMP(3) WITHOUT TIME ZONE"/>
+            <column defaultValueComputed="now()" name="created" type="TIMESTAMP WITH TIME ZONE"/>
+            <column defaultValueComputed="CURRENT_DATE" name="day" type="date"/>
+            <column name="hour" type="time(2) WITHOUT TIME ZONE"/>
+            <column defaultValueComputed="gen_random_uuid()" name="guid" type="UUID"/>
+            <column name="doc" type="JSONB"/>
+            <column defaultValue="none" name="label" type="TEXT"/>
+            <column name="code" type="TEXT"/>
+            <column defaultValue="S" name="size" type="SIZE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="share" type="PERCENTAGE"/>
+            <column name="tags" type="TEXT[]"/>
+            <column name="address" type="INET"/>
+            <column name="bytes" type="BYTEA"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="table-kinds-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <tableExists tableName="kinds"/>
+            </not>
+        </preConditions>
+        <createTable tableName="kinds">
+            <column name="id" type="int">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="kinds_pkey"/>
+            </column>
+            <column defaultValueBoolean="true" name="flag" type="bit">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="decimal(38, 10)"/>
+            <column name="exact" type="decimal(38, 10)"/>
+            <column defaultValueComputed="current_timestamp(3)" name="moment" type="datetime2(3)"/>
+            <column defaultValueComputed="sysdatetimeoffset()" name="created" type="datetimeoffset(6)"/>
+            <column defaultValueComputed="getdate()" name="day" type="date"/>
+            <column name="hour" type="time(2)"/>
+            <column defaultValueComputed="newid()" name="guid" type="uniqueidentifier"/>
+            <column name="doc" type="nvarchar(max)"/>
+            <column defaultValue="none" name="label" type="nvarchar(max)"/>
+            <column name="code" type="nvarchar(255)"/>
+            <column defaultValue="S" name="size" type="nvarchar(4)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="5" name="share" type="int"/>
+            <column name="tags" type="nvarchar(max)"/>
+            <column name="address" type="nvarchar(max)"/>
+            <column name="bytes" type="varbinary(max)"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="table-kinds-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <tableExists tableName="kinds"/>
+            </not>
+        </preConditions>
+        <createTable tableName="kinds">
+            <column name="id" type="int">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="kinds_pkey"/>
+            </column>
+            <column defaultValueBoolean="true" name="flag" type="bit(1)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="decimal(65, 30)"/>
+            <column name="exact" type="decimal(65, 30)"/>
+            <column defaultValueComputed="current_timestamp(3)" name="moment" type="datetime(3)"/>
+            <column defaultValueComputed="current_timestamp(6)" name="created" type="timestamp(6)"/>
+            <column defaultValueComputed="(curdate())" name="day" type="date"/>
+            <column name="hour" type="time(2)"/>
+            <column defaultValueComputed="(uuid())" name="guid" type="char(36)"/>
+            <column name="doc" type="json"/>
+            <column defaultValueComputed="('none')" name="label" type="longtext"/>
+            <column name="code" type="varchar(255)"/>
+            <column defaultValue="S" name="size" type="enum('S', 'it''s')">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="5" name="share" type="int"/>
+            <column name="tags" type="longtext"/>
+            <column name="address" type="longtext"/>
+            <column name="bytes" type="longblob"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="check-kinds-ck_kinds_size">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'ck_kinds_size' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('C')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">ALTER TABLE kinds ADD CONSTRAINT ck_kinds_size CHECK (size IN ('S', 'it''s'))</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql,mssql" id="check-kinds-ck_kinds_share">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <or>
+                <and>
+                    <dbms type="mssql"/>
+                    <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'ck_kinds_share' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('C')) THEN 1 ELSE 0 END</sqlCheck>
+                </and>
+                <and>
+                    <dbms type="mysql"/>
+                    <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE table_schema = DATABASE() AND table_name = 'kinds' AND constraint_type = 'CHECK' AND constraint_name = 'ck_kinds_share') THEN 1 ELSE 0 END</sqlCheck>
+                </and>
+            </or>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">ALTER TABLE kinds ADD CONSTRAINT ck_kinds_share CHECK (share &gt;= 0 AND share &lt;= 100)</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="column-kinds-doubled-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <columnExists columnName="doubled" tableName="kinds"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">ALTER TABLE kinds ADD doubled INTEGER GENERATED ALWAYS AS (id * 2) STORED</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="column-kinds-doubled-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <columnExists columnName="doubled" tableName="kinds"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">ALTER TABLE kinds ADD doubled AS (id * 2) PERSISTED</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="column-kinds-doubled-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <columnExists columnName="doubled" tableName="kinds"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">ALTER TABLE kinds ADD doubled int GENERATED ALWAYS AS (id * 2) STORED AFTER bytes</sql>
+    </changeSet>
+    <changeSet author="generated" id="table-log">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <tableExists tableName="log"/>
+            </not>
+        </preConditions>
+        <createTable tableName="log">
+            <column name="message" type="${varchar}(100)"/>
+            <column name="weight" type="${float8}"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="generated" id="table-setting">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <tableExists tableName="setting"/>
+            </not>
+        </preConditions>
+        <createTable tableName="setting">
+            <column name="id" type="varbinary(255)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="setting_pkey"/>
+            </column>
+            <column name="parent" type="varbinary(255)"/>
+            <column name="code" type="${varchar}(20)"/>
+            <column name="active" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content" type="longblob"/>
+            <column name="happened" type="${timestamp_with_time_zone}"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="column-setting-closed-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <columnExists columnName="closed" tableName="setting"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">ALTER TABLE setting ADD closed BOOLEAN GENERATED ALWAYS AS (NOT active) STORED</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="column-setting-closed-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <columnExists columnName="closed" tableName="setting"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">ALTER TABLE setting ADD closed AS (CAST(CASE WHEN NOT active = 1 THEN 1 WHEN NOT (NOT active = 1) THEN 0 END AS bit)) PERSISTED</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="column-setting-closed-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <columnExists columnName="closed" tableName="setting"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">ALTER TABLE setting ADD closed bit(1) GENERATED ALWAYS AS (NOT active) STORED AFTER happened</sql>
+    </changeSet>
+    <changeSet author="generated" id="unique-country-name">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <or>
+                <and>
+                    <dbms type="postgresql"/>
+                    <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE lower(t.relname) = lower('country') AND n.nspname = '${database.defaultSchemaName}' AND c.contype = 'u' AND lower(c.conname) = lower('country_name_key')) THEN 1 ELSE 0 END</sqlCheck>
+                </and>
+                <and>
+                    <dbms type="mssql"/>
+                    <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'country_name_key' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('UQ')) THEN 1 ELSE 0 END</sqlCheck>
+                </and>
+                <and>
+                    <dbms type="mysql"/>
+                    <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE table_schema = DATABASE() AND table_name = 'country' AND constraint_type = 'UNIQUE' AND constraint_name = 'country_name_key') THEN 1 ELSE 0 END</sqlCheck>
+                </and>
+            </or>
+        </preConditions>
+        <addUniqueConstraint columnNames="name" constraintName="country_name_key" tableName="country"/>
+    </changeSet>
+    <changeSet author="generated" id="unique-kinds-code">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <or>
+                <and>
+                    <dbms type="postgresql"/>
+                    <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE lower(t.relname) = lower('kinds') AND n.nspname = '${database.defaultSchemaName}' AND c.contype = 'u' AND lower(c.conname) = lower('kinds_code_key')) THEN 1 ELSE 0 END</sqlCheck>
+                </and>
+                <and>
+                    <dbms type="mssql"/>
+                    <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'kinds_code_key' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('UQ')) THEN 1 ELSE 0 END</sqlCheck>
+                </and>
+                <and>
+                    <dbms type="mysql"/>
+                    <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE table_schema = DATABASE() AND table_name = 'kinds' AND constraint_type = 'UNIQUE' AND constraint_name = 'kinds_code_key') THEN 1 ELSE 0 END</sqlCheck>
+                </and>
+            </or>
+        </preConditions>
+        <addUniqueConstraint columnNames="code" constraintName="kinds_code_key" tableName="kinds"/>
+    </changeSet>
+    <changeSet author="generated" id="index-city-ix_city_name">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <indexExists indexName="ix_city_name" tableName="city"/>
+            </not>
+        </preConditions>
+        <createIndex indexName="ix_city_name" tableName="city" using="btree">
+            <column name="name"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="index-setting-ix_setting_parent-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <indexExists indexName="ix_setting_parent" tableName="setting"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE INDEX "ix_setting_parent" ON "setting" USING btree ("parent" DESC) WHERE ((parent IS NOT NULL) OR (NOT active))</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="index-setting-ix_setting_parent-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <indexExists indexName="ix_setting_parent" tableName="setting"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE INDEX ix_setting_parent ON setting (parent DESC)</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="index-setting-ix_setting_parent-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <indexExists indexName="ix_setting_parent" tableName="setting"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE INDEX ix_setting_parent ON setting (parent DESC)</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="index-setting-uq_setting_active-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <indexExists indexName="uq_setting_active" tableName="setting"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE UNIQUE INDEX "uq_setting_active" ON "setting" USING btree ("code") WHERE active</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="index-setting-uq_setting_active-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <indexExists indexName="uq_setting_active" tableName="setting"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE UNIQUE INDEX uq_setting_active ON setting (code) WHERE active = 1</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="index-setting-uq_setting_active-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <indexExists indexName="uq_setting_active" tableName="setting"/>
+            </not>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE UNIQUE INDEX uq_setting_active ON setting (((CASE WHEN active THEN code END)))</sql>
+    </changeSet>
+    <changeSet author="generated" id="data-OrderLine-7">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <or>
+                <and>
+                    <dbms type="postgresql"/>
+                    <sqlCheck expectedResult="0">SELECT COUNT(*) FROM "OrderLine" WHERE "lineNo" = 7</sqlCheck>
+                </and>
+                <and>
+                    <dbms type="mssql"/>
+                    <sqlCheck expectedResult="0">SELECT COUNT(*) FROM OrderLine WHERE [lineNo] = 7</sqlCheck>
+                </and>
+                <and>
+                    <dbms type="mysql"/>
+                    <sqlCheck expectedResult="0">SELECT COUNT(*) FROM OrderLine WHERE lineNo = 7</sqlCheck>
+                </and>
+            </or>
+        </preConditions>
+        <insert tableName="OrderLine">
+            <column name="lineNo" valueNumeric="7"/>
+            <column name="order" value="seven"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" id="data-city-1">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM city WHERE id = 1</sqlCheck>
+        </preConditions>
+        <sql dbms="mssql" splitStatements="true" stripComments="false">SET IDENTITY_INSERT city ON</sql>
+        <insert tableName="city">
+            <column name="id" valueNumeric="1"/>
+            <column name="country_code" value="UG"/>
+            <column name="name" value="Kampala"/>
+        </insert>
+        <sql dbms="mssql" splitStatements="true" stripComments="false">SET IDENTITY_INSERT city OFF</sql>
+    </changeSet>
+    <changeSet author="generated" id="data-city-2">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM city WHERE id = 2</sqlCheck>
+        </preConditions>
+        <sql dbms="mssql" splitStatements="true" stripComments="false">SET IDENTITY_INSERT city ON</sql>
+        <insert tableName="city">
+            <column name="id" valueNumeric="2"/>
+            <column name="country_code" value="KE"/>
+            <column name="name" value="Nairobi"/>
+        </insert>
+        <sql dbms="mssql" splitStatements="true" stripComments="false">SET IDENTITY_INSERT city OFF</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="identity-city">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="1">SELECT CASE WHEN (SELECT MAX(id) FROM city) &gt; COALESCE(pg_sequence_last_value(pg_get_serial_sequence('city', 'id')::regclass), 0) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">SELECT setval(pg_get_serial_sequence('city', 'id'), (SELECT MAX(id) FROM city))</sql>
+    </changeSet>
+    <changeSet author="generated" id="data-contact-1">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM contact WHERE id = 1</sqlCheck>
+        </preConditions>
+        <insert tableName="contact">
+            <column name="id" valueNumeric="1"/>
+            <column name="number" value="x@y"/>
+            <column name="paint"/>
+            <column name="paints"/>
+            <column name="feels" value="happy"/>
+            <column name="home"/>
+            <column name="tag" value="new"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" id="data-country-UG">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM country WHERE code = 'UG'</sqlCheck>
+        </preConditions>
+        <insert tableName="country">
+            <column name="code" value="UG"/>
+            <column name="name" value="Uganda"/>
+            <column name="note" value="It's &quot;Kampala&quot;;&#10;line two"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" id="data-country-KE">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM country WHERE code = 'KE'</sqlCheck>
+        </preConditions>
+        <insert tableName="country">
+            <column name="code" value="KE"/>
+            <column name="name" value="Kenya"/>
+            <column name="note"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" id="data-country-CI">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM country WHERE code = 'CI'</sqlCheck>
+        </preConditions>
+        <insert tableName="country">
+            <column name="code" value="CI"/>
+            <column name="name" value="Côte d'Ivoire"/>
+            <column name="note" value="x"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" id="data-kinds-1">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM kinds WHERE id = 1</sqlCheck>
+        </preConditions>
+        <insert tableName="kinds">
+            <column name="id" valueNumeric="1"/>
+            <column name="flag" valueBoolean="true"/>
+            <column name="amount"/>
+            <column name="exact" valueNumeric="1234567.891"/>
+            <column name="moment" valueDate="2024-02-29T10:11:12.345"/>
+            <column name="created" valueDate="2024-01-02T03:04:05"/>
+            <column name="day" valueDate="2024-02-29"/>
+            <column name="hour" value="23:59:58.12"/>
+            <column name="guid" value="6f9619ff-8b86-d011-b42d-00c04fc964ff"/>
+            <column name="doc" value="{&quot;a&quot;: 1}"/>
+            <column name="label" value="\ café"/>
+            <column name="code" value="k"/>
+            <column name="size" value="it's"/>
+            <column name="share" valueNumeric="7"/>
+            <column name="tags" value="{a,b}"/>
+            <column name="address" value="10.0.0.1"/>
+            <column name="bytes"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" id="data-log-row-466b16514594">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM log WHERE message = 'a'</sqlCheck>
+        </preConditions>
+        <insert tableName="log">
+            <column name="message" value="a"/>
+            <column name="weight" valueNumeric="1.5"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" id="data-log-row-466b16514594-2">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN COUNT(*) &lt; 2 THEN 0 ELSE 1 END FROM log WHERE message = 'a'</sqlCheck>
+        </preConditions>
+        <insert tableName="log">
+            <column name="message" value="a"/>
+            <column name="weight" valueNumeric="1.5"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" id="data-log-row-f8c7d595eb09">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM log WHERE message = 'b'</sqlCheck>
+        </preConditions>
+        <insert tableName="log">
+            <column name="message" value="b"/>
+            <column name="weight"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="data-setting-0x01-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM setting WHERE id = decode('01', 'hex')</sqlCheck>
+        </preConditions>
+        <insert tableName="setting">
+            <column name="id" valueComputed="decode('01', 'hex')"/>
+            <column name="parent"/>
+            <column name="code" value="a"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="content" valueComputed="decode('00ff', 'hex')"/>
+            <column name="happened" valueDate="2024-01-02T03:04:05.123456"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="data-setting-0x01-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM setting WHERE id = 0x01</sqlCheck>
+        </preConditions>
+        <insert tableName="setting">
+            <column name="id" valueComputed="0x01"/>
+            <column name="parent"/>
+            <column name="code" value="a"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="content" valueComputed="0x00ff"/>
+            <column name="happened" valueDate="2024-01-02T03:04:05.123456"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="data-setting-0x01-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM setting WHERE id = 0x01</sqlCheck>
+        </preConditions>
+        <insert tableName="setting">
+            <column name="id" valueComputed="0x01"/>
+            <column name="parent"/>
+            <column name="code" value="a"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="content" valueComputed="0x00ff"/>
+            <column name="happened" valueDate="2024-01-02T03:04:05.123456"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="data-setting-0x02-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM setting WHERE id = decode('02', 'hex')</sqlCheck>
+        </preConditions>
+        <insert tableName="setting">
+            <column name="id" valueComputed="decode('02', 'hex')"/>
+            <column name="parent" valueComputed="decode('01', 'hex')"/>
+            <column name="code" value="a"/>
+            <column name="active" valueBoolean="false"/>
+            <column name="content" valueComputed="decode('', 'hex')"/>
+            <column name="happened"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="data-setting-0x02-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM setting WHERE id = 0x02</sqlCheck>
+        </preConditions>
+        <insert tableName="setting">
+            <column name="id" valueComputed="0x02"/>
+            <column name="parent" valueComputed="0x01"/>
+            <column name="code" value="a"/>
+            <column name="active" valueBoolean="false"/>
+            <column name="content" valueComputed="0x"/>
+            <column name="happened"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="data-setting-0x02-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM setting WHERE id = 0x02</sqlCheck>
+        </preConditions>
+        <insert tableName="setting">
+            <column name="id" valueComputed="0x02"/>
+            <column name="parent" valueComputed="0x01"/>
+            <column name="code" value="a"/>
+            <column name="active" valueBoolean="false"/>
+            <column name="content" valueComputed="x''"/>
+            <column name="happened"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="data-setting-0x03-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM setting WHERE id = decode('03', 'hex')</sqlCheck>
+        </preConditions>
+        <insert tableName="setting">
+            <column name="id" valueComputed="decode('03', 'hex')"/>
+            <column name="parent" valueComputed="decode('01', 'hex')"/>
+            <column name="code" value="a"/>
+            <column name="active" valueBoolean="false"/>
+            <column name="content"/>
+            <column name="happened"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="data-setting-0x03-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM setting WHERE id = 0x03</sqlCheck>
+        </preConditions>
+        <insert tableName="setting">
+            <column name="id" valueComputed="0x03"/>
+            <column name="parent" valueComputed="0x01"/>
+            <column name="code" value="a"/>
+            <column name="active" valueBoolean="false"/>
+            <column name="content"/>
+            <column name="happened"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="data-setting-0x03-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM setting WHERE id = 0x03</sqlCheck>
+        </preConditions>
+        <insert tableName="setting">
+            <column name="id" valueComputed="0x03"/>
+            <column name="parent" valueComputed="0x01"/>
+            <column name="code" value="a"/>
+            <column name="active" valueBoolean="false"/>
+            <column name="content"/>
+            <column name="happened"/>
+        </insert>
+    </changeSet>
+    <changeSet author="generated" id="foreignkey-city-country_code-country">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <foreignKeyConstraintExists foreignKeyName="city_country_code_fkey" foreignKeyTableName="city"/>
+            </not>
+        </preConditions>
+        <addForeignKeyConstraint baseColumnNames="country_code" baseTableName="city" constraintName="city_country_code_fkey" onDelete="NO ACTION" onUpdate="NO ACTION" referencedColumnNames="code" referencedTableName="country" validate="true"/>
+    </changeSet>
+    <changeSet author="generated" id="foreignkey-setting-parent-setting">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <foreignKeyConstraintExists foreignKeyName="fk_setting_parent" foreignKeyTableName="setting"/>
+            </not>
+        </preConditions>
+        <addForeignKeyConstraint baseColumnNames="parent" baseTableName="setting" constraintName="fk_setting_parent" onDelete="NO ACTION" onUpdate="NO ACTION" referencedColumnNames="id" referencedTableName="setting" validate="true"/>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql,mssql" id="foreignkey-setting-id-setting">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <foreignKeyConstraintExists foreignKeyName="fk_setting_self" foreignKeyTableName="setting"/>
+            </not>
+        </preConditions>
+        <addForeignKeyConstraint baseColumnNames="id" baseTableName="setting" constraintName="fk_setting_self" onDelete="NO ACTION" onUpdate="NO ACTION" referencedColumnNames="id" referencedTableName="setting" validate="true"/>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="function-city_label-character_varying-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE lower(p.proname) = lower('city_label') AND n.nspname = '${database.defaultSchemaName}' AND oidvectortypes(p.proargtypes) = 'character varying') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE OR REPLACE FUNCTION "city_label"(name character varying)
+ RETURNS character varying
+ LANGUAGE sql
+AS $function$
+  -- it's a label; nothing more
+  SELECT 'City: ' || $1;
+$function$</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="function-city_label-integer-text-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE lower(p.proname) = lower('city_label') AND n.nspname = '${database.defaultSchemaName}' AND oidvectortypes(p.proargtypes) = 'integer, text') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE OR REPLACE FUNCTION "city_label"(id integer, extra text)
+ RETURNS character varying
+ LANGUAGE sql
+AS $function$ SELECT city_label(name) || extra FROM city WHERE id = $1 $function$</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="function-refuse">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE lower(p.proname) = lower('refuse') AND n.nspname = '${database.defaultSchemaName}' AND oidvectortypes(p.proargtypes) = '') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE OR REPLACE FUNCTION "refuse"()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$ BEGIN RAISE EXCEPTION 'must not fire'; END $function$</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="function-write_audit">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE lower(p.proname) = lower('write_audit') AND n.nspname = '${database.defaultSchemaName}' AND oidvectortypes(p.proargtypes) = '') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE OR REPLACE FUNCTION "write_audit"()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$ BEGIN INSERT INTO audit VALUES (NEW.name); RETURN NEW; END $function$</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="check-city-ck_city_name-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE lower(t.relname) = lower('city') AND n.nspname = '${database.defaultSchemaName}' AND c.contype = 'c' AND lower(c.conname) = lower('ck_city_name')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">ALTER TABLE "city" ADD CONSTRAINT "ck_city_name" CHECK (length(name::text) &gt; 0)</sql>
+    </changeSet>
+    <changeSet author="generated" id="view-v_city">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <viewExists viewName="v_city"/>
+            </not>
+        </preConditions>
+        <createView fullDefinition="false" viewName="v_city">SELECT c.name AS city,
+    k.name AS country
+   FROM (city c
+     JOIN country k ON ((k.code = c.country_code)))</createView>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="view-v_label-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <viewExists viewName="v_label"/>
+            </not>
+        </preConditions>
+        <createView fullDefinition="false" viewName="v_label">SELECT city_label(city.name) AS label
+   FROM city;</createView>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="view-a_label-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <not>
+                <viewExists viewName="a_label"/>
+            </not>
+        </preConditions>
+        <createView fullDefinition="false" viewName="a_label">SELECT v_label.label
+   FROM v_label;</createView>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="procedure-add_city-character_varying-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE lower(p.proname) = lower('add_city') AND n.nspname = '${database.defaultSchemaName}' AND oidvectortypes(p.proargtypes) = 'character varying') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE OR REPLACE PROCEDURE "add_city"(IN new_name character varying)
+ LANGUAGE plpgsql
+AS $procedure$
+BEGIN
+  -- the caller's name;
+  INSERT INTO city (country_code, name) VALUES ('KE', new_name);
+END $procedure$</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="trigger-city-trg_city-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_trigger g JOIN pg_class t ON t.oid = g.tgrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE lower(g.tgname) = lower('trg_city') AND lower(t.relname) = lower('city') AND n.nspname = '${database.defaultSchemaName}' AND NOT g.tgisinternal) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE TRIGGER "trg_city" AFTER INSERT ON "city" FOR EACH ROW EXECUTE FUNCTION write_audit()</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="trigger-city-trg_off-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_trigger g JOIN pg_class t ON t.oid = g.tgrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE lower(g.tgname) = lower('trg_off') AND lower(t.relname) = lower('city') AND n.nspname = '${database.defaultSchemaName}' AND NOT g.tgisinternal) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE TRIGGER "trg_off" BEFORE INSERT ON "city" FOR EACH ROW EXECUTE FUNCTION refuse()</sql>
+        <sql splitStatements="false" stripComments="false">ALTER TABLE "city" DISABLE TRIGGER "trg_off"</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="postgresql" id="trigger-country-trg_off-postgresql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="IGNORE">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_trigger g JOIN pg_class t ON t.oid = g.tgrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE lower(g.tgname) = lower('trg_off') AND lower(t.relname) = lower('country') AND n.nspname = '${database.defaultSchemaName}' AND NOT g.tgisinternal) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <sql splitStatements="false" stripComments="false">CREATE TRIGGER "trg_off" BEFORE UPDATE ON "country" FOR EACH ROW EXECUTE FUNCTION refuse()</sql>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="type-address-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.types o WHERE o.name = 'address' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.is_user_defined = 1) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: 3154ce</comment>
+        <stop>The type address was written for postgresql and can't be converted for mssql. Replace this &lt;stop&gt; with SQL for mssql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="type-address-mysql">
+        <comment>Source hash: 3154ce</comment>
+        <stop>The type address was written for postgresql and can't be converted for mysql. MySQL has no custom data types, so replace this &lt;stop&gt; with &lt;empty/&gt; once nothing needs it, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="function-default_tag-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'default_tag' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('FN', 'IF', 'TF', 'FS', 'FT', 'AF')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: dbde61</comment>
+        <stop>The function default_tag() was written for postgresql and can't be converted for mssql. Replace this &lt;stop&gt; with SQL for mssql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="function-default_tag-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.routines WHERE routine_schema = DATABASE() AND routine_type = 'FUNCTION' AND routine_name = 'default_tag') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: dbde61</comment>
+        <stop>The function default_tag() was written for postgresql and can't be converted for mysql. Replace this &lt;stop&gt; with SQL for mysql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="default-contact-tag-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.columns c JOIN sys.objects o ON o.object_id = c.object_id WHERE o.name = 'contact' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND c.name = 'tag' AND (c.default_object_id &lt;&gt; 0 OR c.is_computed = 1)) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: 8ad364</comment>
+        <stop>Column tag of table contact has the default value default_tag() on postgresql, which can't be converted for mssql. Replace this &lt;stop&gt; with the SQL that sets a default value, or set it by hand, and run the update again.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="default-contact-tag-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'contact' AND column_name = 'tag' AND (column_default IS NOT NULL OR extra LIKE '%GENERATED%')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: 8ad364</comment>
+        <stop>Column tag of table contact has the default value default_tag() on postgresql, which can't be converted for mysql. Replace this &lt;stop&gt; with the SQL that sets a default value, or set it by hand, and run the update again.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="function-city_label-character_varying-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'city_label' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('FN', 'IF', 'TF', 'FS', 'FT', 'AF')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: 2cedc0</comment>
+        <stop>The function city_label(character varying) was written for postgresql and can't be converted for mssql. Replace this &lt;stop&gt; with SQL for mssql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="function-city_label-character_varying-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.routines WHERE routine_schema = DATABASE() AND routine_type = 'FUNCTION' AND routine_name = 'city_label') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: 2cedc0</comment>
+        <stop>The function city_label(character varying) was written for postgresql and can't be converted for mysql. Replace this &lt;stop&gt; with SQL for mysql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="function-city_label-integer-text-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'city_label_integer_text' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('FN', 'IF', 'TF', 'FS', 'FT', 'AF')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: 2ce031</comment>
+        <stop>The function city_label_integer_text(integer, text) was written for postgresql and can't be converted for mssql. Replace this &lt;stop&gt; with SQL for mssql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="function-city_label-integer-text-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.routines WHERE routine_schema = DATABASE() AND routine_type = 'FUNCTION' AND routine_name = 'city_label_integer_text') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: 2ce031</comment>
+        <stop>The function city_label_integer_text(integer, text) was written for postgresql and can't be converted for mysql. Replace this &lt;stop&gt; with SQL for mysql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="check-city-ck_city_name-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'ck_city_name' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('C')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: 7994ac</comment>
+        <stop>The check constraint ck_city_name on city was written for postgresql and can't be converted for mssql. Replace this &lt;stop&gt; with SQL for mssql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="check-city-ck_city_name-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE table_schema = DATABASE() AND table_name = 'city' AND constraint_type = 'CHECK' AND constraint_name = 'ck_city_name') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: 7994ac</comment>
+        <stop>The check constraint ck_city_name on city was written for postgresql and can't be converted for mysql. Replace this &lt;stop&gt; with SQL for mysql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="view-v_label-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <not>
+                <viewExists viewName="v_label"/>
+            </not>
+        </preConditions>
+        <comment>Source hash: cbde4c</comment>
+        <stop>The view v_label was written for postgresql and can't be converted for mssql. Replace this &lt;stop&gt; with SQL for mssql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="view-v_label-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <not>
+                <viewExists viewName="v_label"/>
+            </not>
+        </preConditions>
+        <comment>Source hash: cbde4c</comment>
+        <stop>The view v_label was written for postgresql and can't be converted for mysql. Replace this &lt;stop&gt; with SQL for mysql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="view-a_label-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <not>
+                <viewExists viewName="a_label"/>
+            </not>
+        </preConditions>
+        <comment>Source hash: 3883b2</comment>
+        <stop>The view a_label was written for postgresql and can't be converted for mssql. Replace this &lt;stop&gt; with SQL for mssql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="view-a_label-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <not>
+                <viewExists viewName="a_label"/>
+            </not>
+        </preConditions>
+        <comment>Source hash: 3883b2</comment>
+        <stop>The view a_label was written for postgresql and can't be converted for mysql. Replace this &lt;stop&gt; with SQL for mysql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="procedure-add_city-character_varying-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'add_city' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('P', 'PC')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: 555394</comment>
+        <stop>The procedure add_city(character varying) was written for postgresql and can't be converted for mssql. Replace this &lt;stop&gt; with SQL for mssql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="procedure-add_city-character_varying-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.routines WHERE routine_schema = DATABASE() AND routine_type = 'PROCEDURE' AND routine_name = 'add_city') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: 555394</comment>
+        <stop>The procedure add_city(character varying) was written for postgresql and can't be converted for mysql. Replace this &lt;stop&gt; with SQL for mysql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="trigger-city-trg_city-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'trg_city' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('TR', 'TA')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: 0bd4ae</comment>
+        <stop>The trigger trg_city on city was written for postgresql and can't be converted for mssql. Replace this &lt;stop&gt; with SQL for mssql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="trigger-city-trg_city-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.triggers WHERE trigger_schema = DATABASE() AND trigger_name = 'trg_city') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: 0bd4ae</comment>
+        <stop>The trigger trg_city on city was written for postgresql and can't be converted for mysql. Replace this &lt;stop&gt; with SQL for mysql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="trigger-city-trg_off-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'city_trg_off' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('TR', 'TA')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: a38266</comment>
+        <stop>The trigger city_trg_off on city was written for postgresql and can't be converted for mssql. Replace this &lt;stop&gt; with SQL for mssql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="trigger-city-trg_off-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.triggers WHERE trigger_schema = DATABASE() AND trigger_name = 'city_trg_off') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: a38266</comment>
+        <stop>The trigger city_trg_off on city was written for postgresql and can't be converted for mysql. Replace this &lt;stop&gt; with SQL for mysql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mssql" id="trigger-country-trg_off-mssql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM sys.objects o WHERE o.name = 'country_trg_off' AND SCHEMA_NAME(o.schema_id) = '${database.defaultSchemaName}' AND o.type IN ('TR', 'TA')) THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: fc7687</comment>
+        <stop>The trigger country_trg_off on country was written for postgresql and can't be converted for mssql. Replace this &lt;stop&gt; with SQL for mssql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+    <changeSet author="generated" dbms="mysql" id="trigger-country-trg_off-mysql">
+        <preConditions onError="HALT" onFail="MARK_RAN" onSqlOutput="TEST">
+            <sqlCheck expectedResult="0">SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.triggers WHERE trigger_schema = DATABASE() AND trigger_name = 'country_trg_off') THEN 1 ELSE 0 END</sqlCheck>
+        </preConditions>
+        <comment>Source hash: fc7687</comment>
+        <stop>The trigger country_trg_off on country was written for postgresql and can't be converted for mysql. Replace this &lt;stop&gt; with SQL for mysql, or create it by hand, and run the update again. Its source is in the changeset for postgresql.</stop>
+    </changeSet>
+</databaseChangeLog>

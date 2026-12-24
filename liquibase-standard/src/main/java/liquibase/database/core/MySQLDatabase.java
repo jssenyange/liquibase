@@ -274,6 +274,8 @@ public class MySQLDatabase extends AbstractJdbcDatabase {
             if (columnSize > 20 && columnSize < 27) {
                 return columnSize % 10;
             }
+        } else if (jdbcType == Types.TIME && columnSize > 9 && columnSize < 16) {
+            return columnSize - 9; // the length of hh:mm:ss.f
         }
 
         return 0;

@@ -13,6 +13,7 @@ import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
 import liquibase.diff.output.changelog.ChangeGeneratorFactory;
 import liquibase.diff.output.changelog.ChangedObjectChangeGenerator;
+import liquibase.diff.output.changelog.portable.ConstraintOptions;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.core.*;
 import liquibase.util.StringUtil;
@@ -139,7 +140,7 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
             }
         }
 
-        return new Change[] { dropIndexChange, addIndexChange };
+        return new Change[] { dropIndexChange, ConstraintOptions.apply(addIndexChange, index, control, referenceDatabase, comparisonDatabase)[0] };
     }
 
     protected String[] getIgnoredFields() {

@@ -34,6 +34,20 @@
         <au:assertFileExists file="${temp.dir}/new-change-log.xml"/>
     </target>
 
+    <target name="testGenerateChangeLogOptions">
+        <lb:generateChangeLog changesetGuards="false" stableIds="false">
+            <lb:database driver="${jdbc.driver}" url="${jdbc.url}" user="${db.user}" password="${db.password}"/>
+            <lb:xml outputfile="${temp.dir}/old-change-log.xml" encoding="UTF-8"/>
+        </lb:generateChangeLog>
+        <au:assertFileExists file="${temp.dir}/old-change-log.xml"/>
+        <au:expectfailure expectedMessage="--target-databases doesn't support h2 as a source">
+            <lb:generateChangeLog targetDatabases="mysql">
+                <lb:database driver="${jdbc.driver}" url="${jdbc.url}" user="${db.user}" password="${db.password}"/>
+                <lb:xml outputfile="${temp.dir}/new-change-log.xml" encoding="UTF-8"/>
+            </lb:generateChangeLog>
+        </au:expectfailure>
+    </target>
+
     <target name="testGenerateChangeLogYamlOutput">
         <lb:generateChangeLog>
             <lb:database driver="${jdbc.driver}" url="${jdbc.url}" user="${db.user}" password="${db.password}"/>

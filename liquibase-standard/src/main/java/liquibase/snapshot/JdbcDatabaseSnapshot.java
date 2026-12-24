@@ -974,6 +974,8 @@ public class JdbcDatabaseSnapshot extends DatabaseSnapshot {
                         "convert(sysname,o2.name) AS FKTABLE_NAME, " +
                         "convert(sysname,c2.name) AS FKCOLUMN_NAME, " +
                         "isnull(convert(smallint,k.constraint_column_id), convert(smallint,0)) AS KEY_SEQ, " +
+                        "f.is_disabled AS IS_DISABLED, " +
+                        "f.is_not_trusted AS IS_NOT_TRUSTED, " +
                         "convert(smallint, case ObjectProperty(f.object_id, 'CnstIsUpdateCascade') when 1 then 0 else 1 end) AS UPDATE_RULE, " +
                         "convert(smallint, case ObjectProperty(f.object_id, 'CnstIsDeleteCascade') when 1 then 0 else 1 end) AS DELETE_RULE, " +
                         "convert(sysname,object_name(f.object_id)) AS FK_NAME, " +

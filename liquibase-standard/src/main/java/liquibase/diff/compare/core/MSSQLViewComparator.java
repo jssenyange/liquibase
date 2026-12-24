@@ -8,6 +8,7 @@ import liquibase.diff.compare.DatabaseObjectComparator;
 import liquibase.diff.compare.DatabaseObjectComparatorChain;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.core.View;
+import liquibase.util.SqlTokens;
 
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -72,8 +73,8 @@ public class MSSQLViewComparator implements DatabaseObjectComparator {
         String schemaName1 = databaseObject1.getSchema() != null ? databaseObject1.getSchema().getName() : null;
         String schemaName2 = databaseObject2.getSchema() != null ? databaseObject2.getSchema().getName() : null;
 
-        String normalized1 = normalizeViewDefinition(def1, schemaName1);
-        String normalized2 = normalizeViewDefinition(def2, schemaName2);
+        String normalized1 = SqlTokens.withoutFinalSemicolon(normalizeViewDefinition(def1, schemaName1));
+        String normalized2 = SqlTokens.withoutFinalSemicolon(normalizeViewDefinition(def2, schemaName2));
 
         if (!normalized1.equals(normalized2)) {
             differences.addDifference("definition", def1, def2);
