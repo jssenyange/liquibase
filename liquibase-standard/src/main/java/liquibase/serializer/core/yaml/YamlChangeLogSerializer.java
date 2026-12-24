@@ -6,10 +6,22 @@ import liquibase.GlobalConfiguration;
 import liquibase.serializer.ChangeLogSerializer;
 import liquibase.serializer.LiquibaseSerializable;
 
+import org.yaml.snakeyaml.DumperOptions;
+import org.yaml.snakeyaml.nodes.Node;
+import org.yaml.snakeyaml.nodes.Tag;
+import org.yaml.snakeyaml.representer.Represent;
+import org.yaml.snakeyaml.resolver.Resolver;
+
 import java.io.*;
+import java.math.BigDecimal;
 import java.util.*;
 
 public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLogSerializer {
+
+    @Override
+    protected LiquibaseRepresenter getLiquibaseRepresenter(DumperOptions options) {
+        return new ChangeLogRepresenter(options);
+    }
 
     @Override
     protected Comparator<String> getComparator(LiquibaseSerializable object) {
@@ -42,6 +54,39 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
     }
 
 
+
+    /**
+     * Puts values in quotes that would lose something when the changelog is read: anything that looks like a date becomes
+     * one in the local time zone and without fractions of a second, and decimals become floating point numbers.
+     */
+    private static class ChangeLogRepresenter extends LiquibaseRepresenter {
+
+        ChangeLogRepresenter(DumperOptions options) {
+            super(options);
+        }
+
+        @Override
+        protected void init() {
+            super.init();
+            Represent text = representers.get(String.class);
+            representers.put(String.class, data -> Resolver.TIMESTAMP.matcher((String) data).matches() ? quoted(data) : text.representData(data));
+            Represent number = multiRepresenters.get(Number.class);
+            multiRepresenters.put(Number.class, data -> isExactAsDouble(data.toString()) ? number.representData(data) : quoted(data));
+        }
+
+        private Node quoted(Object data) {
+            return representScalar(Tag.STR, data.toString(), DumperOptions.ScalarStyle.DOUBLE_QUOTED);
+        }
+
+        private static boolean isExactAsDouble(String number) {
+            try {
+                BigDecimal exact = new BigDecimal(number);
+                return exact.stripTrailingZeros().scale() <= 0 || new BigDecimal(Double.toString(exact.doubleValue())).compareTo(exact) == 0;
+            } catch (NumberFormatException e) {
+                return true;
+            }
+        }
+    }
 
     private static class ChangeSetComparator implements Comparator<String> {
         private static final Map<String, Integer> order = new HashMap<>();

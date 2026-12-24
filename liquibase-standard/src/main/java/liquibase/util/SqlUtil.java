@@ -124,7 +124,7 @@ public abstract class SqlUtil {
         }
 
         if ((database instanceof PostgresDatabase || database instanceof OracleDatabase) &&
-            (liquibaseDataType instanceof CharType || liquibaseDataType instanceof ClobType) &&
+            (liquibaseDataType instanceof CharType || liquibaseDataType instanceof ClobType || liquibaseDataType instanceof BooleanType) &&
             stringVal.toUpperCase(ENGLISH).startsWith("GENERATED ALWAYS AS ")
         ) {
             return new DatabaseFunction(stringVal);

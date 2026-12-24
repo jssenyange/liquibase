@@ -24,6 +24,8 @@ Required Args:
 Optional Args:
   author (String) Specifies the author for changesets in the generated changelog
     Default: null
+  changesetGuards (Boolean) Adds a precondition to every changeset, so it is skipped when the object or data row it creates already exists
+    Default: true
   contextFilter (String) Changeset contexts to generate
     Default: null
   dataOutputDirectory (String) Specifies a directory to send the loadData output of a diff-changelog/generate-changelog command as a CSV file.
@@ -84,6 +86,14 @@ Optional Args:
     Default: null
   skipObjectSorting (Boolean) When true will skip object sorting. This can be useful on databases that have a lot of packages/procedures that are linked to each other
     Default: false
+  stableIds (Boolean) Names changesets after the objects they create instead of the current time, so generating the changelog again gives the same ids
+    Default: true
+  targetDatabases (String) Comma separated types of database the changelog has to support besides the connected one: mssql, mysql, postgresql. Changesets that can't be shared are limited to one of them
+    Default: null
+  translateObjects (String) Objects to have drafted by Claude for the databases they can't be converted for: all, or a comma separated list of triggers, types, views, procedures, functions, checks. Sends their source to the Claude API, and needs the liquibase-translator-claude library
+    Default: null
+  translationModel (String) Claude model that drafts the objects named with --translate-objects
+    Default: claude-opus-5-6
   useOrReplaceOption (Boolean) If true, will add 'OR REPLACE' option to the create view change object
     Default: false
   username (String) Username to use to connect to the database

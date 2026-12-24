@@ -234,6 +234,7 @@ public class ChangeSet implements Conditional, ChangeLogChild {
     private final List<SqlVisitor> sqlVisitors = new ArrayList<>();
 
     @Getter
+    @Setter
     private ObjectQuotingStrategy objectQuotingStrategy;
 
     private final DatabaseChangeLog changeLog;
@@ -1547,7 +1548,7 @@ public class ChangeSet implements Conditional, ChangeLogChild {
         return new LinkedHashSet<>(
                 Arrays.asList(
                         "id", "author", "runAlways", "runOnChange", "failOnError", "contextFilter", "labels", "dbms",
-                        "objectQuotingStrategy", "comment", "preconditions", "changes", "rollback", "labels",
+                        "objectQuotingStrategy", "preconditions", "comment", "changes", "rollback", "labels",
                         "logicalFilePath", "created", "runInTransaction", "runOrder", "ignore"
                 )
         );

@@ -50,23 +50,32 @@ public class JsonChangeLogSerializerTest {
                 "    \"author\": \"nvoxland\",\n" +
                 "    \"ignore\": true,\n" +
                 "    \"objectQuotingStrategy\": \"LEGACY\",\n" +
-                "    \"preconditions\": {\n" +
-                "      \"preConditions\": {\n" +
-                "        \"nestedPreconditions\": [\n" +
+                "    \"preConditions\": [\n" +
+                "      {\n" +
+                "        \"onError\": \"CONTINUE\"\n" +
+                "      },\n" +
+                "      {\n" +
+                "        \"onFail\": \"MARK_RAN\"\n" +
+                "      },\n" +
+                "      {\n" +
+                "        \"onSqlOutput\": \"FAIL\"\n" +
+                "      },\n" +
+                "      {\n" +
+                "        \"preConditions\": [\n" +
                 "          {\n" +
-                "            \"preConditions\": {\n" +
-                "              \"onError\": \"WARN\",\n" +
-                "              \"onFail\": \"CONTINUE\",\n" +
-                "              \"onSqlOutput\": \"TEST\"\n" +
-                "            }\n" +
+                "            \"onError\": \"WARN\"\n" +
+                "          },\n" +
+                "          {\n" +
+                "            \"onFail\": \"CONTINUE\"\n" +
+                "          },\n" +
+                "          {\n" +
+                "            \"onSqlOutput\": \"TEST\"\n" +
                 "          }\n" +
                 "        ]\n" +
-                "        ,\n" +
-                "        \"onError\": \"CONTINUE\",\n" +
-                "        \"onFail\": \"MARK_RAN\",\n" +
-                "        \"onSqlOutput\": \"FAIL\"\n" +
+                "        \n" +
                 "      }\n" +
-                "    },\n" +
+                "    ]\n" +
+                "    ,\n" +
                 "    \"runInTransaction\": false,\n" +
                 "    \"runOrder\": \"last\",\n" +
                 "    \"changes\": [\n" +

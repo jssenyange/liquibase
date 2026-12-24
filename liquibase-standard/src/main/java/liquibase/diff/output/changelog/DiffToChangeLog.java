@@ -6,6 +6,8 @@ import liquibase.Scope;
 import liquibase.change.Change;
 import liquibase.change.ReplaceIfExists;
 import liquibase.change.core.*;
+import liquibase.changelog.ChangeLogChild;
+import liquibase.changelog.ChangeLogProperty;
 import liquibase.changelog.ChangeSet;
 import liquibase.changeset.ChangeSetService;
 import liquibase.changeset.ChangeSetServiceFactory;
@@ -18,12 +20,25 @@ import liquibase.diff.ObjectDifferences;
 import liquibase.diff.compare.CompareControl;
 import liquibase.diff.compare.DatabaseObjectCollectionComparator;
 import liquibase.diff.output.DiffOutputControl;
+import liquibase.diff.output.changelog.portable.CatalogQueries;
+import liquibase.diff.output.changelog.portable.ChangeSetPostProcessor;
+import liquibase.diff.output.changelog.portable.ChangelogOutputOptions;
+import liquibase.diff.output.changelog.portable.ChangelogProperties;
+import liquibase.diff.output.changelog.portable.TenantRows;
+import liquibase.diff.output.changelog.portable.CrossDatabaseComparison;
+import liquibase.diff.output.changelog.portable.ExistingChangeSets;
+import liquibase.diff.output.changelog.portable.HandWrittenChangeSets;
+import liquibase.diff.output.changelog.portable.ObjectSorter;
+import liquibase.diff.output.changelog.portable.ObjectTranslations;
+import liquibase.diff.output.changelog.portable.TargetDatabasePlanner;
+import liquibase.diff.output.changelog.portable.TargetDatabases;
 import liquibase.diff.output.changelog.core.ChangelogPrintService;
 import liquibase.diff.output.changelog.core.ChangelogPrintServiceFactory;
 import liquibase.exception.DatabaseException;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.executor.Executor;
 import liquibase.executor.ExecutorService;
+import liquibase.precondition.core.PreconditionContainer;
 import liquibase.resource.PathHandlerFactory;
 import liquibase.resource.Resource;
 import liquibase.serializer.ChangeLogSerializer;
@@ -33,12 +48,20 @@ import liquibase.snapshot.DatabaseSnapshot;
 import liquibase.snapshot.EmptyDatabaseSnapshot;
 import liquibase.statement.core.RawParameterizedSqlStatement;
 import liquibase.structure.DatabaseObject;
+import liquibase.structure.core.CheckConstraint;
 import liquibase.structure.core.Column;
+import liquibase.structure.core.Data;
 import liquibase.structure.core.ForeignKey;
+import liquibase.structure.core.Function;
 import liquibase.structure.core.Relation;
 import liquibase.structure.core.StoredDatabaseLogic;
+import liquibase.structure.core.StoredProcedure;
 import liquibase.structure.core.Table;
+import liquibase.structure.core.Trigger;
+import liquibase.structure.core.UserDefinedType;
+import liquibase.structure.core.View;
 import liquibase.util.DependencyUtil;
+import liquibase.util.SqlTokens;
 import liquibase.util.StringUtil;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.SystemProperties;
@@ -78,6 +101,17 @@ public class DiffToChangeLog {
     private boolean tryDbaDependencies = true;
 
     private boolean skipObjectSorting = false;
+    /** The file that changesets are added to, or null when it is new or overwritten. */
+    private Resource existingChangelog;
+    /** What is in the file that gets overwritten, or null. */
+    private HandWrittenChangeSets handWritten;
+    /** What the generated changesets refer to. */
+    private List<ChangeLogProperty> properties = List.of();
+    private PreconditionContainer preconditions;
+    private List<Database> targetDatabases;
+    private TargetDatabasePlanner planner;
+    private ObjectTranslations translations;
+    private ExistingChangeSets existingChangeSets;
 
     private static final Set<Class> loggedOrderFor = new HashSet<>();
 
@@ -175,6 +209,10 @@ public class DiffToChangeLog {
             ChangelogPrintServiceFactory printServiceFactory = Scope.getCurrentScope().getSingleton(ChangelogPrintServiceFactory.class);
             ChangelogPrintService printService = printServiceFactory.getChangeLogPrintService(this);
             newScopeObjects.put(DIFF_SNAPSHOT_DATABASE, database);
+            existingChangelog = file.exists() && !Boolean.TRUE.equals(overwriteOutputFile) ? file : null;
+            boolean isOverwritten = file.exists() && Boolean.TRUE.equals(overwriteOutputFile);
+            handWritten = isOverwritten && diffOutputControl.getChangelogOutputOptions().isStableIds() && !changeLogFile.toLowerCase().endsWith(".sql")
+                    ? HandWrittenChangeSets.read(file) : null;
             if (file.exists() && Boolean.FALSE.equals(overwriteOutputFile) && changeLogSerializer instanceof FormattedSqlChangeLogSerializer) {
                 newScopeObjects.put(ADD_FORMATTED_SQL_HEADER, false);
             }
@@ -241,11 +279,22 @@ public class DiffToChangeLog {
      *
      */
     public void print(final PrintStream out, final ChangeLogSerializer changeLogSerializer) throws ParserConfigurationException, IOException, DatabaseException {
-        List<ChangeSet> changeSets = generateChangeSets();
-
-        changeLogSerializer.write(changeSets, out);
+        changeLogSerializer.write(generateChildren(), out);
 
         out.flush();
+    }
+
+    /**
+     * @return the changesets, after the properties that they use and what has to be true to run any of them
+     */
+    public List<ChangeLogChild> generateChildren() {
+        List<ChangeSet> changeSets = generateChangeSets();
+        List<ChangeLogChild> children = new ArrayList<>(properties);
+        if (preconditions != null) {
+            children.add(preconditions);
+        }
+        children.addAll(changeSets);
+        return children;
     }
 
     /**
@@ -276,10 +325,26 @@ public class DiffToChangeLog {
             ((AbstractJdbcDatabase) comparisonDatabase).set("diffResult", diffResult);
         }
 
+        CrossDatabaseComparison crossComparison = isPostProcessed()
+                && CrossDatabaseComparison.supports(diffResult.getReferenceSnapshot().getDatabase(), comparisonDatabase)
+                ? new CrossDatabaseComparison(diffResult.getReferenceSnapshot(), diffResult.getComparisonSnapshot()) : null;
+        Map<DatabaseObject, ObjectDifferences> changedLogic = new IdentityHashMap<>();
+        List<DatabaseObject> comparedByName = new ArrayList<>();
+        List<DatabaseObject> missingObjects = new ArrayList<>();
         for (Class<? extends DatabaseObject> type : types) {
             ObjectQuotingStrategy quotingStrategy = diffOutputControl.getObjectQuotingStrategy();
             for (Map.Entry<? extends DatabaseObject, ObjectDifferences> entry : diffResult.getChangedObjects(type, comparator).entrySet()) {
-                if (!diffResult.getReferenceSnapshot().getDatabase().isLiquibaseObject(entry.getKey()) && !diffResult.getReferenceSnapshot().getDatabase().isSystemObject(entry.getKey())) {
+                if (isSortedByNeed() && isWrittenInSql(entry.getKey())) {
+                    if (isSameDatabaseType()) {
+                        // created together with the missing ones, because they can depend on each other
+                        changedLogic.put(entry.getKey(), entry.getValue());
+                        missingObjects.add(entry.getKey());
+                    } else {
+                        comparedByName.add(entry.getKey());
+                    }
+                } else if (crossComparison != null && !crossComparison.isDifferent(entry.getKey(), entry.getValue())) {
+                    continue;
+                } else if (!diffResult.getReferenceSnapshot().getDatabase().isLiquibaseObject(entry.getKey()) && !diffResult.getReferenceSnapshot().getDatabase().isSystemObject(entry.getKey())) {
                     Change[] changes = changeGeneratorFactory.fixChanged(entry.getKey(), entry.getValue(), diffOutputControl, diffResult.getReferenceSnapshot().getDatabase(), diffResult.getComparisonSnapshot().getDatabase());
                     setReplaceIfExistsTrueIfApplicable(changes);
                     addToChangeSets(changes, updateChangeSets, quotingStrategy, created);
@@ -288,10 +353,9 @@ public class DiffToChangeLog {
         }
 
         types = getOrderedOutputTypes(MissingObjectChangeGenerator.class);
-        List<DatabaseObject> missingObjects = new ArrayList<>();
         for (Class<? extends DatabaseObject> type : types) {
             for (DatabaseObject object : diffResult.getMissingObjects(type, getDatabaseObjectCollectionComparator())) {
-                if (object == null) {
+                if (object == null || (crossComparison != null && crossComparison.isInBoth(object, true))) {
                     continue;
                 }
                 if (!diffResult.getReferenceSnapshot().getDatabase().isLiquibaseObject(object) && !diffResult.getReferenceSnapshot().getDatabase().isSystemObject(object)) {
@@ -300,26 +364,56 @@ public class DiffToChangeLog {
             }
         }
 
+        List<StoredDatabaseLogic<?>> tenantLogic = new ArrayList<>();
+        if (isForTenant()) {
+            missingObjects.stream().filter(StoredDatabaseLogic.class::isInstance).forEach(object -> tenantLogic.add((StoredDatabaseLogic<?>) object));
+            missingObjects.removeIf(object -> !(object instanceof Data));
+        }
         List<ChangeSet> createChangeSets = new ArrayList<>();
 
-        for (DatabaseObject object : sortMissingObjects(missingObjects, diffResult.getReferenceSnapshot().getDatabase())) {
+        List<ChangeSet> logicChangeSets = new ArrayList<>();
+        List<DatabaseObject> sortedObjects = sortMissingObjects(missingObjects, diffResult.getReferenceSnapshot().getDatabase());
+        int lastStructural = sortedObjects.size() - 1;
+        while (isSortedByNeed() && lastStructural >= 0 && canFollowTableChanges(sortedObjects.get(lastStructural))) {
+            lastStructural--;
+        }
+        for (int i = 0; i < sortedObjects.size(); i++) {
+            DatabaseObject object = sortedObjects.get(i);
             ObjectQuotingStrategy quotingStrategy = diffOutputControl.getObjectQuotingStrategy();
 
-            Change[] changes = changeGeneratorFactory.fixMissing(object, diffOutputControl, diffResult.getReferenceSnapshot().getDatabase(), diffResult.getComparisonSnapshot().getDatabase());
+            Change[] changes = changedLogic.containsKey(object)
+                    ? changeGeneratorFactory.fixChanged(object, changedLogic.get(object), diffOutputControl, diffResult.getReferenceSnapshot().getDatabase(), diffResult.getComparisonSnapshot().getDatabase())
+                    : changeGeneratorFactory.fixMissing(object, diffOutputControl, diffResult.getReferenceSnapshot().getDatabase(), diffResult.getComparisonSnapshot().getDatabase());
             setReplaceIfExistsTrueIfApplicable(changes);
-            addToChangeSets(changes, createChangeSets, quotingStrategy, created);
+            addToChangeSets(changes, i <= lastStructural ? createChangeSets : logicChangeSets, quotingStrategy, created);
         }
 
         List<ChangeSet> deleteChangeSets = new ArrayList<>();
+        List<ChangeSet> deleteFirstChangeSets = new ArrayList<>();
+        List<ChangeSet> deleteLastChangeSets = new ArrayList<>();
+        List<DatabaseObject> dropped = new ArrayList<>();
+        if (isSortedByNeed()) {
+            deleteLogic(deleteFirstChangeSets, deleteLastChangeSets, dropped, comparedByName, created);
+        }
 
         types = getOrderedOutputTypes(UnexpectedObjectChangeGenerator.class);
         for (Class<? extends DatabaseObject> type : types) {
             ObjectQuotingStrategy quotingStrategy = diffOutputControl.getObjectQuotingStrategy();
             for (DatabaseObject object : sortUnexpectedObjects(diffResult.getUnexpectedObjects(type, comparator), diffResult.getReferenceSnapshot().getDatabase())) {
-                if (!diffResult.getComparisonSnapshot().getDatabase().isLiquibaseObject(object) && !diffResult.getComparisonSnapshot().getDatabase().isSystemObject(object)) {
+                boolean handled = (isSortedByNeed() && isWrittenInSql(object)) || (crossComparison != null && crossComparison.isInBoth(object, false));
+                if (!handled && crossComparison != null && crossComparison.isUsedByView(object)) {
+                    if (object instanceof Table || crossComparison.isOnSharedTable(object)) {
+                        comparedByName.add(object);
+                    }
+                    handled = true;
+                }
+                if (!handled && !diffResult.getComparisonSnapshot().getDatabase().isLiquibaseObject(object) && !diffResult.getComparisonSnapshot().getDatabase().isSystemObject(object)) {
                     Change[] changes = changeGeneratorFactory.fixUnexpected(object, diffOutputControl, diffResult.getReferenceSnapshot().getDatabase(), diffResult.getComparisonSnapshot().getDatabase());
                     setReplaceIfExistsTrueIfApplicable(changes);
                     addToChangeSets(changes, deleteChangeSets, quotingStrategy, created);
+                    if (changes != null && changes.length > 0) {
+                        dropped.add(object);
+                    }
                 }
             }
         }
@@ -329,12 +423,181 @@ public class DiffToChangeLog {
         }
 
 
+        ChangeSetPostProcessor postProcessor = null;
+        ChangelogProperties changelogProperties = null;
+        properties = List.of();
+        if (isPostProcessed()) {
+            changelogProperties = new ChangelogProperties();
+            planner = createPlanner(comparisonDatabase, changelogProperties);
+            if (existingChangelog != null && planner != null && supportedDatabases(comparisonDatabase).size() > 1) {
+                changelogProperties.readExisting(existingChangelog, supportedDatabases(comparisonDatabase));
+            }
+            if (existingChangelog != null && diffOutputControl.getChangelogOutputOptions().isStableIds()) {
+                existingChangeSets = ExistingChangeSets.read(existingChangelog, comparisonDatabase);
+            }
+            ObjectTranslations.WrittenBefore before = handWritten != null ? handWritten : existingChangeSets != null ? existingChangeSets : (id, sourceHash) -> null;
+            translations = planner == null || diffOutputControl.getChangelogOutputOptions().getTranslatedKinds().isEmpty() ? null
+                    : new ObjectTranslations(diffOutputControl.getChangelogOutputOptions(), diffResult.getReferenceSnapshot().getDatabase(), planner, before);
+            postProcessor = new ChangeSetPostProcessor(diffOutputControl.getChangelogOutputOptions(),
+                    diffResult.getReferenceSnapshot().getDatabase(), supportedDatabases(comparisonDatabase),
+                    changeSetPath != null && changeSetPath.toLowerCase().endsWith(".sql"), planner, translations);
+            if (isForTenant()) {
+                TenantRows rows = new TenantRows(diffOutputControl.getChangelogOutputOptions(), diffResult.getReferenceSnapshot().getDatabase(), supportedDatabases(comparisonDatabase), changelogProperties);
+                createChangeSets = rows.process(createChangeSets, missingObjects.stream().map(object -> ((Data) object).getTable()).toList(), tenantLogic);
+                preconditions = rows.getPreconditions();
+            }
+            deleteFirstChangeSets = postProcessor.process(deleteFirstChangeSets, false);
+            createChangeSets = postProcessor.process(createChangeSets, false);
+            deleteChangeSets = postProcessor.process(deleteChangeSets, false);
+            updateChangeSets = postProcessor.process(updateChangeSets, true);
+            logicChangeSets = postProcessor.process(logicChangeSets, false);
+            deleteLastChangeSets = postProcessor.process(deleteLastChangeSets, false);
+        }
+
         List<ChangeSet> changeSets = new ArrayList<>();
+        changeSets.addAll(deleteFirstChangeSets);
         changeSets.addAll(createChangeSets);
         changeSets.addAll(deleteChangeSets);
         changeSets.addAll(updateChangeSets);
+        changeSets.addAll(logicChangeSets);
+        changeSets.addAll(deleteLastChangeSets);
         changeSets = bringDropFKToTop(changeSets);
+        if (isPostProcessed()) {
+            if (handWritten != null) {
+                changeSets = handWritten.restore(changeSets);
+            }
+            changeSets = postProcessor.bringPlaceholdersToBottom(changeSets);
+            reportNoteworthy(dropped, comparedByName);
+            if (existingChangeSets != null) {
+                changeSets = existingChangeSets.merge(changeSets);
+            }
+            properties = changelogProperties.neededBy(changeSets, handWritten == null ? List.of() : handWritten.getProperties());
+        }
         return changeSets;
+    }
+
+    private boolean isForTenant() {
+        return isPostProcessed() && diffOutputControl.getChangelogOutputOptions().isForTenant();
+    }
+
+    /**
+     * Drops the objects that are written in SQL. What reacts to tables or restricts them goes before the tables change, and
+     * what they can use goes after.
+     */
+    private void deleteLogic(List<ChangeSet> first, List<ChangeSet> last, List<DatabaseObject> dropped, List<DatabaseObject> comparedByName, String created) {
+        Database referenceDatabase = diffResult.getReferenceSnapshot().getDatabase();
+        Database comparisonDatabase = diffResult.getComparisonSnapshot().getDatabase();
+        List<DatabaseObject> unexpected = new ArrayList<>();
+        Set<String> droppedRelations = new HashSet<>();
+        for (Class<? extends DatabaseObject> type : getOrderedOutputTypes(UnexpectedObjectChangeGenerator.class)) {
+            for (DatabaseObject object : diffResult.getUnexpectedObjects(type, new DatabaseObjectCollectionComparator())) {
+                if (comparisonDatabase.isLiquibaseObject(object) || comparisonDatabase.isSystemObject(object)) {
+                    continue;
+                }
+                if (object instanceof Relation && object.getName() != null) {
+                    droppedRelations.add(object.getName().toLowerCase(Locale.ROOT));
+                }
+                if (isWrittenInSql(object)) {
+                    (isSameDatabaseType() ? unexpected : comparedByName).add(object);
+                }
+            }
+        }
+
+        List<DatabaseObject> sorted = new ObjectSorter(unexpected, comparisonDatabase).sort();
+        Collections.reverse(sorted);
+        for (DatabaseObject object : sorted) {
+            Change[] changes = ChangeGeneratorFactory.getInstance().fixUnexpected(object, diffOutputControl, referenceDatabase, comparisonDatabase);
+            boolean beforeTables = object instanceof Trigger || object instanceof View || object instanceof CheckConstraint
+                    || returnsOneOf(object, droppedRelations, comparisonDatabase);
+            addToChangeSets(changes, beforeTables ? first : last, diffOutputControl.getObjectQuotingStrategy(), created);
+            if (changes != null && changes.length > 0) {
+                dropped.add(object);
+            }
+        }
+    }
+
+    /**
+     * PostgreSQL doesn't drop a table while a function takes or returns its rows.
+     */
+    private static boolean returnsOneOf(DatabaseObject object, Set<String> relations, Database database) {
+        if (!(database instanceof AbstractPostgresDatabase) || !(object instanceof Function || object instanceof StoredProcedure)) {
+            return false;
+        }
+        String body = ((StoredDatabaseLogic<?>) object).getBody();
+        int language = body == null ? -1 : body.indexOf("\n LANGUAGE ");
+        return language > 0 && SqlTokens.of(body.substring(0, language), database).stream()
+                .anyMatch(token -> token.isName() && relations.contains(token.text().toLowerCase(Locale.ROOT)));
+    }
+
+    /**
+     * @return the databases that the changelog has to run on
+     */
+    private List<Database> supportedDatabases(Database comparisonDatabase) {
+        List<String> targets = diffOutputControl.getChangelogOutputOptions().getTargetDatabases();
+        if (targets.isEmpty()) {
+            return Collections.singletonList(comparisonDatabase);
+        }
+        if (targetDatabases == null) {
+            Database referenceDatabase = diffResult.getReferenceSnapshot().getDatabase();
+            targetDatabases = TargetDatabases.include(isSameDatabaseType() ? List.of(comparisonDatabase) : List.of(referenceDatabase, comparisonDatabase), targets);
+        }
+        return targetDatabases;
+    }
+
+    /**
+     * @return null when changelogs are generated without any of them
+     */
+    public ChangelogOutputOptions getChangelogOutputOptions() {
+        return diffOutputControl.getChangelogOutputOptions();
+    }
+
+    private TargetDatabasePlanner createPlanner(Database comparisonDatabase, ChangelogProperties definitions) {
+        Database referenceDatabase = diffResult.getReferenceSnapshot().getDatabase();
+        List<Database> databases = supportedDatabases(comparisonDatabase);
+        return TargetDatabases.supports(referenceDatabase) && databases.stream().allMatch(TargetDatabases::supports)
+                ? new TargetDatabasePlanner(diffResult.getReferenceSnapshot(), referenceDatabase, databases, definitions) : null;
+    }
+
+    private void reportNoteworthy(List<DatabaseObject> dropped, List<DatabaseObject> comparedByName) {
+        if (!dropped.isEmpty()) {
+            Scope.getCurrentScope().getUI().sendMessage("WARNING: The changelog drops what exists only in the compared database: " + describe(dropped)
+                    + ". Use --diff-types or --exclude-objects to leave these out.");
+        }
+        if (planner != null) {
+            planner.getSummary().forEach(line -> Scope.getCurrentScope().getUI().sendMessage(line));
+        }
+        if (translations != null && translations.getSummary() != null) {
+            Scope.getCurrentScope().getUI().sendMessage(translations.getSummary());
+        }
+        if (!comparedByName.isEmpty()) {
+            Scope.getCurrentScope().getUI().sendMessage("Left as they are, because the databases are of different types: " + describe(comparedByName));
+        }
+    }
+
+    private static String describe(List<DatabaseObject> objects) {
+        return objects.stream().map(object -> object.getObjectTypeName() + " " + object).collect(Collectors.joining(", "));
+    }
+
+    private boolean isSameDatabaseType() {
+        return diffResult.getReferenceSnapshot().getDatabase().getShortName().equals(diffResult.getComparisonSnapshot().getDatabase().getShortName());
+    }
+
+    private boolean isSortedByNeed() {
+        return CatalogQueries.supports(diffResult.getReferenceSnapshot().getDatabase()) && (isPostProcessed()
+                || diffResult.getReferenceSnapshot().getSnapshotControl().getTypesToInclude().stream().anyMatch(ObjectSorter::isSchemaLogic));
+    }
+
+    private static boolean isWrittenInSql(DatabaseObject object) {
+        return object instanceof View || ObjectSorter.isSchemaLogic(object);
+    }
+
+    private static boolean canFollowTableChanges(DatabaseObject object) {
+        return (isWrittenInSql(object) && !(object instanceof UserDefinedType)) || (object instanceof Column column && column.getRelation() instanceof View);
+    }
+
+    private boolean isPostProcessed() {
+        ChangelogOutputOptions options = diffOutputControl.getChangelogOutputOptions();
+        return options != null && options.isEnabled();
     }
 
     private void setReplaceIfExistsTrueIfApplicable(Change[] changes) {
@@ -389,6 +652,10 @@ public class DiffToChangeLog {
     }
 
     private List<DatabaseObject> sortMissingObjects(Collection<DatabaseObject> missingObjects, Database database) {
+        if (isSortedByNeed()) {
+            ObjectSorter sorter = new ObjectSorter(missingObjects, database);
+            return skipObjectSorting ? sorter.sortByType() : sorter.sort();
+        }
         return sortObjects("missing", missingObjects, database);
     }
 
@@ -872,9 +1139,10 @@ public class DiffToChangeLog {
     }
 
     private void addToChangeSets(Change[] changes, List<ChangeSet> changeSets, ObjectQuotingStrategy quotingStrategy, String created) {
-        if (changes != null) {
+        if (changes != null && (changes.length > 0 || !isPostProcessed())) {
             ChangeSetService service = ChangeSetServiceFactory.getInstance().createChangeSetService();
-            if (useSeparateChangeSets(changes)) {
+            // the post-processor splits them up, and has to see which changes belong together
+            if (!isPostProcessed() && useSeparateChangeSets(changes)) {
                 for (Change change : changes) {
                     final boolean runOnChange = isContainedInRunOnChangeTypes(change);
                     ChangeSet changeSet =
@@ -945,6 +1213,9 @@ public class DiffToChangeLog {
     protected String getChangeSetAuthor() {
         if (changeSetAuthor != null) {
             return changeSetAuthor;
+        }
+        if (isPostProcessed() && diffOutputControl.getChangelogOutputOptions().isStableIds()) {
+            return ChangelogOutputOptions.DEFAULT_AUTHOR;
         }
         String author = SystemProperties.getUserName();
         if (StringUtils.trimToNull(author) == null) {

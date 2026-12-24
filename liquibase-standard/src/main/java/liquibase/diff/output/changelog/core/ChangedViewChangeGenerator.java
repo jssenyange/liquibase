@@ -2,8 +2,10 @@ package liquibase.diff.output.changelog.core;
 
 import liquibase.change.Change;
 import liquibase.change.core.CreateViewChange;
+import liquibase.change.core.DropViewChange;
 import liquibase.change.core.SetTableRemarksChange;
 import liquibase.database.Database;
+import liquibase.database.core.AbstractPostgresDatabase;
 import liquibase.database.core.OracleDatabase;
 import liquibase.diff.Difference;
 import liquibase.diff.ObjectDifferences;
@@ -11,6 +13,11 @@ import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
 import liquibase.diff.output.changelog.ChangedObjectChangeGenerator;
+import liquibase.diff.output.changelog.portable.CatalogQueries;
+import liquibase.diff.output.changelog.portable.ChangeTarget;
+import liquibase.diff.output.changelog.portable.DefinitionQueries;
+import liquibase.diff.output.changelog.portable.ObjectKind;
+import liquibase.diff.output.changelog.portable.TargetDatabasePlanner;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.core.Column;
 import liquibase.structure.core.Table;
@@ -54,7 +61,7 @@ public class ChangedViewChangeGenerator extends AbstractChangeGenerator implemen
         if (control.getIncludeSchema()) {
             change.setSchemaName(view.getSchema().getName());
         }
-        String selectQuery = view.getDefinition();
+        String selectQuery = AbstractSchemaLogicChangeGenerator.definition(view, control, referenceDatabase);
         boolean fullDefinitionOverridden = false;
         if (selectQuery == null) {
             selectQuery = "COULD NOT DETERMINE VIEW QUERY";
@@ -85,6 +92,9 @@ public class ChangedViewChangeGenerator extends AbstractChangeGenerator implemen
 
         List<Change> changes = new ArrayList<>();
         changes.add(change);
+        if (control.getChangelogOutputOptions() != null && control.getChangelogOutputOptions().isEnabled() && CatalogQueries.supports(referenceDatabase)) {
+            addTarget(changes, change, view, differences, referenceDatabase);
+        }
 
         Difference changedRemarks = differences.getDifference("remarks");
         if (changedRemarks != null) {
@@ -104,6 +114,44 @@ public class ChangedViewChangeGenerator extends AbstractChangeGenerator implemen
 
 
         return changes.toArray(EMPTY_CHANGE);
+    }
+
+    private static void addTarget(List<Change> changes, CreateViewChange change, View view, ObjectDifferences differences, Database database) {
+        ChangeTarget target = new ChangeTarget(ChangeTarget.Action.REPLACE, ObjectKind.VIEW).in(change.getCatalogName(), change.getSchemaName()).named(view.getName());
+        if (differences.isDifferent("definition")) {
+            // otherwise it has to be created again because the columns below it changed
+            target.upToDateWhen(DefinitionQueries.upToDate(view, target, database));
+        }
+        target.of(view);
+        change.set(ChangeTarget.ATTRIBUTE, target);
+        boolean columnsChanged = differences.getComparisonObject() instanceof View old && !keepsColumns(old, view);
+        change.set(TargetDatabasePlanner.COLUMNS_CHANGED_ATTRIBUTE, columnsChanged);
+        if (database instanceof AbstractPostgresDatabase && columnsChanged) {
+            // PostgreSQL only replaces a view if that does no more than add columns at the end
+            DropViewChange drop = new DropViewChange();
+            drop.setCatalogName(change.getCatalogName());
+            drop.setSchemaName(change.getSchemaName());
+            drop.setViewName(view.getName());
+            drop.setIfExists(true);
+            drop.set(ChangeTarget.ATTRIBUTE, target);
+            changes.add(0, drop);
+            change.setReplaceIfExists(false);
+        }
+    }
+
+    private static boolean keepsColumns(View old, View view) {
+        List<Column> before = old.getColumns();
+        List<Column> after = view.getColumns();
+        if (after.size() < before.size()) {
+            return false;
+        }
+        for (int i = 0; i < before.size(); i++) {
+            if (!before.get(i).getName().equals(after.get(i).getName())
+                    || !String.valueOf(before.get(i).getType()).equals(String.valueOf(after.get(i).getType()))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     protected CreateViewChange createViewChange() {

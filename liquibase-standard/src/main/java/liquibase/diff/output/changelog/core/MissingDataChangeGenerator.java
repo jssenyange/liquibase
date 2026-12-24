@@ -6,11 +6,15 @@ import liquibase.change.core.InsertDataChange;
 import liquibase.GlobalConfiguration;
 import liquibase.database.Database;
 import liquibase.database.core.InformixDatabase;
+import liquibase.database.core.MySQLDatabase;
 import liquibase.database.jvm.JdbcConnection;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
 import liquibase.diff.output.changelog.MissingObjectChangeGenerator;
+import liquibase.diff.output.changelog.portable.BinaryValue;
+import liquibase.diff.output.changelog.portable.ChangeSetPostProcessor;
+import liquibase.diff.output.changelog.portable.TenantTable;
 import liquibase.exception.CommandExecutionException;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.statement.DatabaseFunction;
@@ -25,14 +29,18 @@ import liquibase.util.JdbcUtil;
 
 import org.apache.commons.lang3.StringUtils;
 
+import java.math.BigInteger;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Time;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -101,6 +109,14 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
                 sql = sql.replace("*", replacement);
             }
 
+            if (outputControl.getChangelogOutputOptions() != null && outputControl.getChangelogOutputOptions().isForTenant()) {
+                String condition = TenantTable.read(table, referenceDatabase, outputControl.getChangelogOutputOptions().getTenantColumn()).rowsOf(outputControl.getChangelogOutputOptions().getTenantId(), referenceDatabase);
+                if (condition == null) {
+                    return null;
+                }
+                sql += condition;
+            }
+
             stmt = connection.createStatement(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY);
             stmt.setFetchSize(1000);
             rs = stmt.executeQuery(sql);
@@ -124,7 +140,9 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
                     change.setSchemaName(table.getSchema().getName());
                 }
                 change.setTableName(table.getName());
+                change.set(ChangeSetPostProcessor.SOURCE_TABLE_ATTRIBUTE, table);
 
+                Set<String> zonedColumns = new HashSet<>();
                 // loop over all columns for this row
                 for (int i = 0; i < columnNames.size(); i++) {
                     ColumnConfig column = new ColumnConfig();
@@ -136,8 +154,18 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
                         column.setValueNumeric((Number) value);
                     } else if (value instanceof Boolean) {
                         column.setValueBoolean((Boolean) value);
+                    } else if (value instanceof Date && "YEAR".equalsIgnoreCase(rs.getMetaData().getColumnTypeName(i + 1))) {
+                        // MySQL's driver makes it the first day of the year, which can't be inserted again
+                        column.setValueNumeric(Integer.valueOf(value.toString().substring(0, 4)));
+                    } else if (value instanceof Time && hasFraction(rs.getString(i + 1))) {
+                        // java.sql.Time only has whole seconds
+                        column.setValue(rs.getString(i + 1));
                     } else if (value instanceof Date) {
                         column.setValueDate((Date) value);
+                    } else if (value instanceof byte[] && referenceDatabase instanceof MySQLDatabase && "BIT".equalsIgnoreCase(rs.getMetaData().getColumnTypeName(i + 1))) {
+                        column.setValueNumeric(new BigInteger(1, (byte[]) value));
+                    } else if (value instanceof byte[] && BinaryValue.of((byte[]) value, referenceDatabase) != null) {
+                        column.setValueComputed(BinaryValue.of((byte[]) value, referenceDatabase));
                     } else if (value instanceof byte[]) {
                         if (referenceDatabase instanceof InformixDatabase) {
                             column.setValue(new String((byte[]) value, GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue()));
@@ -145,11 +173,15 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
                         column.setValueComputed(new DatabaseFunction("UNSUPPORTED FOR DIFF: BINARY DATA"));
                     } else { // fall back to simple string
                         column.setValue(value.toString());
+                        if ("datetimeoffset".equalsIgnoreCase(rs.getMetaData().getColumnTypeName(i + 1))) {
+                            zonedColumns.add(columnNames.get(i));
+                        }
                     }
 
                     change.addColumn(column);
                 }
 
+                change.set(ChangeSetPostProcessor.ZONED_COLUMNS_ATTRIBUTE, zonedColumns);
                 // for each row, add a new change
                 // (there will be one group per table)
                 changes.add(change);
@@ -227,5 +259,9 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
         }
 
         return s.trim();
+    }
+
+    private static boolean hasFraction(String time) {
+        return time != null && time.matches(".*\\.\\d*[1-9]\\d*");
     }
 }

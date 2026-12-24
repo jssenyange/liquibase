@@ -3,6 +3,8 @@ package liquibase.command.core.helpers;
 import liquibase.Scope;
 import liquibase.command.*;
 import liquibase.command.core.DiffCommandStep;
+import liquibase.command.core.DiffChangelogCommandStep;
+import liquibase.command.core.GenerateChangelogCommandStep;
 import liquibase.command.providers.ReferenceDatabase;
 import liquibase.database.Database;
 import liquibase.diff.compare.CompareControl;
@@ -11,9 +13,14 @@ import liquibase.diff.output.StandardObjectChangeFilter;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.logging.mdc.MdcKey;
 import liquibase.structure.DatabaseObject;
+import liquibase.structure.core.*;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Prepares objects used by database comparison Commands like diff, diffChangelog, etc
@@ -82,7 +89,13 @@ public class PreCompareCommandStep extends AbstractHelperCommandStep {
         CommandScope commandScope = resultsBuilder.getCommandScope();
         Database targetDatabase = getTargetDatabase(commandScope);
         ObjectChangeFilter objectChangeFilter = this.getObjectChangeFilter(commandScope);
-        String diffTypes = commandScope.getArgumentValue(DIFF_TYPES_ARG);
+        String diffTypes = StringUtils.trimToNull(commandScope.getArgumentValue(DIFF_TYPES_ARG));
+        if (diffTypes == null && writesChangelog(commandScope)) {
+            diffTypes = defaultChangelogTypes();
+        }
+        if (StringUtils.isNotBlank(commandScope.getArgumentValue(AbstractChangelogCommandStep.TENANT_ID_ARG))) {
+            diffTypes = "data,tables,columns,triggers,functions,storedprocedures"; // only the rows are written, but how depends on the rest
+        }
         CompareControl compareControl = this.getCompareControl(commandScope, targetDatabase, diffTypes);
         Scope.getCurrentScope().addMdcValue(MdcKey.DIFF_TYPES, diffTypes);
         Class<? extends DatabaseObject>[] snapshotTypes = getSnapshotTypes(commandScope, diffTypes);
@@ -98,6 +111,20 @@ public class PreCompareCommandStep extends AbstractHelperCommandStep {
             database = commandScope.getDependency(ReferenceDatabase.class);
         }
         return (Database) database;
+    }
+
+    private static boolean writesChangelog(CommandScope commandScope) {
+        String[] command = commandScope.getCommand().getName();
+        return Arrays.equals(command, GenerateChangelogCommandStep.COMMAND_NAME) || Arrays.equals(command, DiffChangelogCommandStep.COMMAND_NAME);
+    }
+
+    /**
+     * A changelog that recreates a database needs all of its objects, also the types that other commands leave out.
+     */
+    public static String defaultChangelogTypes() {
+        Set<Class<? extends DatabaseObject>> types = new HashSet<>(DatabaseObjectFactory.getInstance().getStandardTypes());
+        types.addAll(Arrays.asList(UserDefinedType.class, Function.class, StoredProcedure.class, Trigger.class, CheckConstraint.class));
+        return types.stream().map(Class::getSimpleName).sorted().collect(Collectors.joining(","));
     }
 
     private static Class<? extends DatabaseObject>[] getSnapshotTypes(CommandScope commandScope, String diffTypes) {

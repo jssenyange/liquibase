@@ -55,7 +55,8 @@ public class ChangeLogPropertyDefinedPrecondition extends AbstractPrecondition {
         }
         Object propertyValue = changeLogParameters.getValue(property, changeLog);
         if (propertyValue == null) {
-            propertyValue = changeLogParameters.getLocalValue(property, changeSet);
+            // there is no changeset when this is a precondition of the whole changelog
+            propertyValue = changeSet == null ? null : changeLogParameters.getLocalValue(property, changeSet);
             if (null == propertyValue) {
                 throw new PreconditionFailedException("Changelog property '"+ property +"' was not set", changeLog, this);
             }

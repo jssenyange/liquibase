@@ -8,6 +8,7 @@ import liquibase.database.InternalDatabase;
 import liquibase.database.ObjectQuotingStrategy;
 import liquibase.database.core.H2Database;
 import liquibase.diff.compare.CompareControl;
+import liquibase.diff.output.changelog.portable.ChangelogOutputOptions;
 import liquibase.diff.output.changelog.ChangeGeneratorFactory;
 import liquibase.diff.output.changelog.core.MissingDataExternalFileChangeGenerator;
 import liquibase.servicelocator.LiquibaseService;
@@ -32,6 +33,13 @@ public class DiffOutputControl {
     @Getter
     @Setter
     private boolean isReplaceIfExistsSet = false;
+
+    /**
+     * How to make the changelog safe to re-run and stable between runs. Null generates it the way it always was.
+     */
+    @Getter
+    @Setter
+    private ChangelogOutputOptions changelogOutputOptions;
 
     @Getter
     @Setter

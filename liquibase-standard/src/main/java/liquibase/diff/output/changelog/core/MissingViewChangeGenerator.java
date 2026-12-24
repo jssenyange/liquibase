@@ -58,7 +58,7 @@ public class MissingViewChangeGenerator extends AbstractChangeGenerator implemen
         if (view.getRemarks() != null) {
             createViewChange.setRemarks(view.getRemarks());
         }
-        String selectQuery = view.getDefinition();
+        String selectQuery = AbstractSchemaLogicChangeGenerator.definition(view, control, referenceDatabase);
         boolean fullDefinitionOverridden = false;
         if (selectQuery == null) {
             selectQuery = "COULD NOT DETERMINE VIEW QUERY";

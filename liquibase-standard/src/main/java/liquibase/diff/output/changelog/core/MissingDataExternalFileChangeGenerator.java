@@ -10,6 +10,7 @@ import liquibase.database.core.DB2Database;
 import liquibase.database.jvm.JdbcConnection;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
+import liquibase.diff.output.changelog.portable.ChangeSetPostProcessor;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.resource.OpenOptions;
 import liquibase.resource.PathHandlerFactory;
@@ -177,6 +178,7 @@ public class MissingDataExternalFileChangeGenerator extends MissingDataChangeGen
                     change.setSchemaName(table.getSchema().getName());
                 }
                 change.setTableName(table.getName());
+                change.set(ChangeSetPostProcessor.SOURCE_TABLE_ATTRIBUTE, table);
 
                 for (int i = 0; i < columnNames.size(); i++) {
                     String colName = columnNames.get(i);

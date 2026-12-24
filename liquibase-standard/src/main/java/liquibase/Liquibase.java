@@ -1351,14 +1351,17 @@ public class Liquibase implements AutoCloseable {
                                         Class<? extends DatabaseObject>... snapshotTypes)
             throws DatabaseException, CommandExecutionException {
         Set<Class<? extends DatabaseObject>> finalCompareTypes = null;
-        if ((snapshotTypes != null) && (snapshotTypes.length > 0)) {
-            finalCompareTypes = new HashSet<>(Arrays.asList(snapshotTypes));
+        if ((snapshotTypes == null) || (snapshotTypes.length == 0)) {
+            snapshotTypes = DiffCommandStep.parseSnapshotTypes(PreCompareCommandStep.defaultChangelogTypes());
         }
+        finalCompareTypes = new HashSet<>(Arrays.asList(snapshotTypes));
         CompareControl compareControl = new CompareControl(new CompareControl.SchemaComparison[]{
                 new CompareControl.SchemaComparison(catalogAndSchema, catalogAndSchema)
         }, finalCompareTypes);
 
-        new CommandScope(GenerateChangelogCommandStep.COMMAND_NAME[0])
+        CommandScope command = new CommandScope(GenerateChangelogCommandStep.COMMAND_NAME[0]);
+        AbstractChangelogCommandStep.addChangelogOutputOptions(command, changeLogWriter.getChangelogOutputOptions());
+        command
                 .addArgumentValue(GenerateChangelogCommandStep.CHANGELOG_FILE_ARG, changeLogFile)
                 .addArgumentValue(PreCompareCommandStep.COMPARE_CONTROL_ARG, compareControl)
                 .addArgumentValue(DbUrlConnectionArgumentsCommandStep.DATABASE_ARG, getDatabase())

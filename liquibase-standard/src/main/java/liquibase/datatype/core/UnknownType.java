@@ -2,6 +2,7 @@ package liquibase.datatype.core;
 
 import liquibase.change.core.LoadDataChange;
 import liquibase.database.Database;
+import liquibase.database.core.AbstractPostgresDatabase;
 import liquibase.database.core.MSSQLDatabase;
 import liquibase.database.core.OracleDatabase;
 import liquibase.datatype.DatabaseDataType;
@@ -82,11 +83,20 @@ public class UnknownType extends LiquibaseDataType {
             }
             type = new DatabaseDataType(database.escapeDataTypeName(getName()), parameters);
         } else {
-            type = new DatabaseDataType(getName().toUpperCase(Locale.US), parameters);
+            type = new DatabaseDataType(isQuotedMixedCase(database) ? getRawDefinition() : getName().toUpperCase(Locale.US), parameters);
         }
         type.addAdditionalInformation(getAdditionalInformation());
 
         return type;
+    }
+
+    /**
+     * PostgreSQL finds a custom type with capitals in its name only when it is written in quotes.
+     */
+    private boolean isQuotedMixedCase(Database database) {
+        String definition = getRawDefinition();
+        return database instanceof AbstractPostgresDatabase && definition != null && definition.matches("\"[^\"]+\"(\\[])?")
+                && !definition.equals(definition.toLowerCase(Locale.US));
     }
 
     @Override

@@ -9,9 +9,12 @@ import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
 import liquibase.diff.output.changelog.ChangedObjectChangeGenerator;
+import liquibase.diff.output.changelog.portable.ConstraintOptions;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.core.*;
 import liquibase.util.StringUtil;
+
+import java.util.stream.Stream;
 
 public class ChangedForeignKeyChangeGenerator extends AbstractChangeGenerator implements ChangedObjectChangeGenerator {
     @Override
@@ -77,6 +80,6 @@ public class ChangedForeignKeyChangeGenerator extends AbstractChangeGenerator im
             control.setAlreadyHandledChanged(fk.getBackingIndex());
         }
 
-        return new Change[] { dropFkChange, addFkChange };
+        return Stream.concat(Stream.of(dropFkChange), Stream.of(ConstraintOptions.apply(addFkChange, fk, control, referenceDatabase, comparisonDatabase))).toArray(Change[]::new);
     }
 }

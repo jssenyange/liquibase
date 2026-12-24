@@ -246,6 +246,7 @@ public class CommandLineUtils {
             throws LiquibaseException, IOException, ParserConfigurationException {
 
 
+        snapshotTypes = StringUtil.trimToNull(snapshotTypes) == null ? PreCompareCommandStep.defaultChangelogTypes() : snapshotTypes;
         CommandScope command = new CommandScope("diffChangeLog");
         command
                 .addArgumentValue(ReferenceDbUrlConnectionCommandStep.REFERENCE_DATABASE_ARG, referenceDatabase)
@@ -262,6 +263,7 @@ public class CommandLineUtils {
                 .addArgumentValue(DiffChangelogCommandStep.AUTHOR_ARG, author)
                 .addArgumentValue(DiffChangelogCommandStep.RUN_ON_CHANGE_TYPES_ARG, runOnChangeTypes)
                 .addArgumentValue(DiffChangelogCommandStep.REPLACE_IF_EXISTS_TYPES_ARG, replaceIfExistsTypes);
+        AbstractChangelogCommandStep.addChangelogOutputOptions(command, diffOutputControl.getChangelogOutputOptions());
         if(diffOutputControl.isReplaceIfExistsSet()) {
             command.addArgumentValue(GenerateChangelogCommandStep.USE_OR_REPLACE_OPTION, true);
         }
@@ -334,6 +336,7 @@ public class CommandLineUtils {
         for (CatalogAndSchema schema : schemas) {
             comparisons[i++] = new CompareControl.SchemaComparison(schema, schema);
         }
+        snapshotTypes = StringUtil.trimToNull(snapshotTypes) == null ? PreCompareCommandStep.defaultChangelogTypes() : snapshotTypes;
         CompareControl compareControl = new CompareControl(comparisons, snapshotTypes);
         diffOutputControl.setDataDir(dataDir);
 
@@ -357,6 +360,7 @@ public class CommandLineUtils {
                 .addArgumentValue(GenerateChangelogCommandStep.REPLACE_IF_EXISTS_TYPES_ARG, replaceIfExistsTypes);
 
 
+        AbstractChangelogCommandStep.addChangelogOutputOptions(command, diffOutputControl.getChangelogOutputOptions());
         if (diffOutputControl.isReplaceIfExistsSet()) {
             command.addArgumentValue(GenerateChangelogCommandStep.USE_OR_REPLACE_OPTION, true);
         }

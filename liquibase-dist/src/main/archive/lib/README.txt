@@ -5,3 +5,5 @@ Any jar files you would like to include in only certain projects can be added to
 
 The libraries which ship with Liquibase can be found in the `LIQUIBASE_HOME/internal/lib` directory.
 
+The JDBC drivers for SQL Server (`mssql-jdbc.jar`), MySQL (`mysql-connector-j.jar`) and PostgreSQL (`postgresql.jar`) are here already.
+To use another version, replace the file.

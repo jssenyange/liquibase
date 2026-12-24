@@ -2,6 +2,7 @@ package liquibase.command.core
 
 import liquibase.Scope
 import liquibase.command.CommandScope
+import liquibase.command.core.helpers.AbstractChangelogCommandStep
 import liquibase.command.core.helpers.DbUrlConnectionArgumentsCommandStep
 import liquibase.command.core.helpers.DiffOutputControlCommandStep
 import liquibase.command.core.helpers.PreCompareCommandStep
@@ -37,6 +38,9 @@ class GenerateChangeLogPostgresqlIntegrationTest extends Specification {
         commandScope.addArgumentValue(GenerateChangelogCommandStep.OVERWRITE_OUTPUT_FILE_ARG, true)
         commandScope.addArgumentValue(GenerateChangelogCommandStep.CHANGELOG_FILE_ARG, outputFileName)
         commandScope.addArgumentValue(PreCompareCommandStep.DIFF_TYPES_ARG, 'data')
+        // these tests are about which columns are exported, not about how changesets are guarded and named
+        commandScope.addArgumentValue(AbstractChangelogCommandStep.CHANGESET_GUARDS_ARG, false)
+        commandScope.addArgumentValue(AbstractChangelogCommandStep.STABLE_IDS_ARG, false)
         commandScope.addArgumentValue(DiffOutputControlCommandStep.INCLUDE_SCHEMA_ARG, true)
         if (null != excludeObjects) {
             commandScope.addArgumentValue(DiffOutputControlCommandStep.EXCLUDE_OBJECTS, excludeObjects)

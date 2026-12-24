@@ -14,6 +14,7 @@ import liquibase.diff.compare.CompareControl;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.ObjectChangeFilter;
 import liquibase.diff.output.StandardObjectChangeFilter;
+import liquibase.diff.output.changelog.portable.ChangelogOutputOptions;
 import liquibase.exception.LiquibaseException;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.integration.commandline.CommandLineUtils;
@@ -219,6 +220,47 @@ public class LiquibaseDatabaseDiff extends AbstractLiquibaseChangeLogMojo {
     @PropertyElement
     protected boolean useOrReplaceOption;
 
+    /**
+     * Adds a precondition to every changeset, so it is skipped when the object or data row it creates already exists.
+     *
+     * @parameter property="liquibase.changesetGuards" default-value="true"
+     */
+    @PropertyElement
+    protected Boolean changesetGuards;
+
+    /**
+     * Names changesets after the objects they create instead of the current time, so generating the changelog again gives the same ids.
+     *
+     * @parameter property="liquibase.stableIds" default-value="true"
+     */
+    @PropertyElement
+    protected Boolean stableIds;
+
+    /**
+     * Comma separated types of database the changelog has to support besides the connected one: mssql, mysql, postgresql.
+     *
+     * @parameter property="liquibase.targetDatabases"
+     */
+    @PropertyElement
+    protected String targetDatabases;
+
+    /**
+     * Objects to have drafted by Claude for the databases they can't be converted for: all, or a comma separated list of triggers, types,
+     * views, procedures, functions, checks. Sends their source to the Claude API, and needs liquibase-translator-claude as a dependency of the plugin.
+     *
+     * @parameter property="liquibase.translateObjects"
+     */
+    @PropertyElement
+    protected String translateObjects;
+
+    /**
+     * Claude model that drafts the objects named with translateObjects.
+     *
+     * @parameter property="liquibase.translationModel"
+     */
+    @PropertyElement
+    protected String translationModel;
+
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         if (this.referenceServer != null) {
@@ -279,6 +321,7 @@ public class LiquibaseDatabaseDiff extends AbstractLiquibaseChangeLogMojo {
                 try {
                     DiffOutputControl diffOutputControl = new DiffOutputControl(diffIncludeCatalog, diffIncludeSchema, diffIncludeTablespace, null).addIncludedSchema(new CatalogAndSchema(referenceDefaultCatalogName, referenceDefaultSchemaName));
                     diffOutputControl.setObjectChangeFilter(objectChangeFilter);
+                    diffOutputControl.setChangelogOutputOptions(ChangelogOutputOptions.of(changesetGuards, stableIds, targetDatabases, translateObjects, translationModel));
                     if(useOrReplaceOption) {
                         diffOutputControl.setReplaceIfExistsSet(true);
                     }

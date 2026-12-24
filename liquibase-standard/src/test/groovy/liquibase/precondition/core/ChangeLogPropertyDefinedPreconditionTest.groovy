@@ -46,4 +46,19 @@ class ChangeLogPropertyDefinedPreconditionTest extends Specification {
         "localKey"          | "localValue"      | null
         "nonExistentKey"    | null              | PreconditionFailedException.class
     }
+
+    def "a property that isn't set fails a precondition of the whole changelog"() {
+        given:
+        def changeLog = new DatabaseChangeLog("com/example/changelog.txt")
+        changeLog.setChangeLogParameters(new ChangeLogParameters(new MockDatabase()))
+        def precondition = new ChangeLogPropertyDefinedPrecondition()
+        precondition.setProperty("tenant_id")
+
+        when:
+        precondition.check(new MockDatabase(), changeLog, null, null)
+
+        then:
+        def e = thrown(PreconditionFailedException)
+        e.failedPreconditions*.toString().join().contains("'tenant_id' was not set")
+    }
 }

@@ -8,6 +8,7 @@ import liquibase.database.Database;
 import liquibase.diff.compare.CompareControl;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.StandardObjectChangeFilter;
+import liquibase.diff.output.changelog.portable.ChangelogOutputOptions;
 import liquibase.exception.LiquibaseException;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.integration.commandline.CommandLineUtils;
@@ -138,6 +139,64 @@ public class LiquibaseGenerateChangeLogMojo extends
     @PropertyElement
     protected boolean useOrReplaceOption;
 
+    /**
+     * Adds a precondition to every changeset, so it is skipped when the object or data row it creates already exists.
+     *
+     * @parameter property="liquibase.changesetGuards" default-value="true"
+     */
+    @PropertyElement
+    protected Boolean changesetGuards;
+
+    /**
+     * Names changesets after the objects they create instead of the current time, so generating the changelog again gives the same ids.
+     *
+     * @parameter property="liquibase.stableIds" default-value="true"
+     */
+    @PropertyElement
+    protected Boolean stableIds;
+
+    /**
+     * Comma separated types of database the changelog has to support besides the connected one: mssql, mysql, postgresql.
+     *
+     * @parameter property="liquibase.targetDatabases"
+     */
+    @PropertyElement
+    protected String targetDatabases;
+
+    /**
+     * Objects to have drafted by Claude for the databases they can't be converted for: all, or a comma separated list of triggers, types,
+     * views, procedures, functions, checks. Sends their source to the Claude API, and needs liquibase-translator-claude as a dependency of the plugin.
+     *
+     * @parameter property="liquibase.translateObjects"
+     */
+    @PropertyElement
+    protected String translateObjects;
+
+    /**
+     * Claude model that drafts the objects named with translateObjects.
+     *
+     * @parameter property="liquibase.translationModel"
+     */
+    @PropertyElement
+    protected String translationModel;
+
+    /**
+     * Exports only the rows of this tenant, as a changelog that sets up any tenant. That one is passed to update as a
+     * parameter named after the tenant column.
+     *
+     * @parameter property="liquibase.tenantId"
+     */
+    @PropertyElement
+    protected String tenantId;
+
+    /**
+     * Column that says which tenant a row is of, for tenantId. The default is tenant_id.
+     *
+     * @parameter property="liquibase.tenantColumn"
+     */
+    @PropertyElement
+    protected String tenantColumn;
+
     @Override
 	protected void performLiquibaseTask(Liquibase liquibase)
 			throws LiquibaseException {
@@ -165,6 +224,7 @@ public class LiquibaseGenerateChangeLogMojo extends
             if (diffIncludeObjects != null) {
                 diffOutputControl.setObjectChangeFilter(new StandardObjectChangeFilter(StandardObjectChangeFilter.FilterType.INCLUDE, diffIncludeObjects));
             }
+            diffOutputControl.setChangelogOutputOptions(ChangelogOutputOptions.of(changesetGuards, stableIds, targetDatabases, translateObjects, translationModel).forTenant(tenantId, tenantColumn));
             if(useOrReplaceOption) {
                 diffOutputControl.setReplaceIfExistsSet(true);
             }

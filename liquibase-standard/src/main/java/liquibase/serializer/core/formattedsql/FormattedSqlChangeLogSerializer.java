@@ -5,6 +5,7 @@ import liquibase.GlobalConfiguration;
 import liquibase.Labels;
 import liquibase.Scope;
 import liquibase.change.Change;
+import liquibase.change.core.RawSQLChange;
 import liquibase.changelog.ChangeLogChild;
 import liquibase.changelog.ChangeSet;
 import liquibase.database.Database;
@@ -12,6 +13,9 @@ import liquibase.database.DatabaseFactory;
 import liquibase.database.core.OracleDatabase;
 import liquibase.diff.output.changelog.DiffToChangeLog;
 import liquibase.exception.UnexpectedLiquibaseException;
+import liquibase.precondition.Precondition;
+import liquibase.precondition.core.PreconditionContainer;
+import liquibase.precondition.core.SqlPrecondition;
 import liquibase.serializer.ChangeLogSerializer;
 import liquibase.serializer.LiquibaseSerializable;
 import liquibase.sql.Sql;
@@ -20,6 +24,7 @@ import liquibase.sqlgenerator.SqlGeneratorFactory;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -52,11 +57,18 @@ public class FormattedSqlChangeLogSerializer  implements ChangeLogSerializer {
                 database = targetDatabase;
             }
 
+            if (changeSet.getChanges().stream().anyMatch(FormattedSqlChangeLogSerializer::isSingleStatement)) {
+                return serializeVerbatim(changeSet, database);
+            }
+
             StringBuilder builder = new StringBuilder();
             createChangeSetInfo(changeSet, builder);
+            writePreconditions(changeSet, builder);
+            int statementCount = 0;
             for (Change change : changeSet.getChanges()) {
                 Sql[] sqls = SqlGeneratorFactory.getInstance().generateSql(change.generateStatements(database), database);
                 if (sqls != null) {
+                    statementCount += sqls.length;
                     if (sqls.length > 1) {
                         builder = new StringBuilder(builder.toString().replace(" splitStatements:false", " splitStatements:true"));
                     } else if (database instanceof OracleDatabase) {
@@ -72,10 +84,46 @@ public class FormattedSqlChangeLogSerializer  implements ChangeLogSerializer {
                 }
             }
 
+            if (statementCount > 1 && changeSet.getPreconditions() != null) {
+                // several changes in one changeset, which most databases only accept one at a time
+                return builder.toString().replaceFirst(" splitStatements:false", " splitStatements:true");
+            }
             return builder.toString();
         } else {
             throw new UnexpectedLiquibaseException("Cannot serialize object type: "+object.getClass().getName());
         }
+    }
+
+    private static boolean isSingleStatement(Change change) {
+        return change instanceof RawSQLChange && Boolean.FALSE.equals(((RawSQLChange) change).isSplitStatements());
+    }
+
+    /**
+     * Writes statements that contain semicolons and comments of their own, such as the source of a trigger.
+     */
+    private String serializeVerbatim(ChangeSet changeSet, Database database) {
+        List<String> statements = new ArrayList<>();
+        for (Change change : changeSet.getChanges()) {
+            Sql[] sqls = SqlGeneratorFactory.getInstance().generateSql(change.generateStatements(database), database);
+            if (sqls != null) {
+                for (Sql sql : sqls) {
+                    statements.add(sql.toSql());
+                }
+            }
+        }
+        boolean several = statements.size() > 1;
+        StringBuilder header = new StringBuilder();
+        createChangeSetInfo(changeSet, header);
+        StringBuilder builder = new StringBuilder(header.toString().replaceFirst(" splitStatements:false",
+                (several ? " splitStatements:true endDelimiter:\\\\nGO" : " splitStatements:false") + " stripComments:false"));
+        writePreconditions(changeSet, builder);
+        for (String statement : statements) {
+            builder.append(statement).append("\n");
+            if (several) {
+                builder.append("GO\n");
+            }
+        }
+        return builder.toString();
     }
 
     /**
@@ -110,8 +158,41 @@ public class FormattedSqlChangeLogSerializer  implements ChangeLogSerializer {
             builder.append(logicalFilePath);
             builder.append("\"");
         }
+        if (changeSet.getDbmsSet() != null && !changeSet.getDbmsSet().isEmpty()) {
+            builder.append(" dbms:").append(String.join(",", changeSet.getDbmsSet()));
+        }
+        if (changeSet.isRunOnChange()) {
+            builder.append(" runOnChange:true");
+        }
+        if (!changeSet.isRunInTransaction()) {
+            builder.append(" runInTransaction:false");
+        }
         builder.append(" splitStatements:" + getSplitStatementsValue(changeSet));
         builder.append("\n");
+    }
+
+    /**
+     * Writes the preconditions that formatted SQL can hold, which are SQL checks on a single line.
+     */
+    private void writePreconditions(ChangeSet changeSet, StringBuilder builder) {
+        PreconditionContainer preconditions = changeSet.getPreconditions();
+        if (preconditions == null || preconditions.getNestedPreconditions().isEmpty()) {
+            return;
+        }
+        builder.append("-- preconditions onFail:").append(preconditions.getOnFail())
+                .append(" onError:").append(preconditions.getOnError()).append("\n");
+        for (Precondition precondition : preconditions.getNestedPreconditions()) {
+            if (!(precondition instanceof SqlPrecondition)) {
+                throw new UnexpectedLiquibaseException("Formatted SQL can't hold the precondition '" + precondition.getName()
+                        + "' of changeset " + changeSet.getId());
+            }
+            SqlPrecondition check = (SqlPrecondition) precondition;
+            if (check.getSql().indexOf('\n') >= 0 || check.getSql().indexOf('\r') >= 0) {
+                throw new UnexpectedLiquibaseException("Formatted SQL can't hold a check of more than one line, in changeset " + changeSet.getId());
+            }
+            builder.append("-- precondition-sql-check expectedResult:").append(check.getExpectedResult())
+                    .append(" ").append(check.getSql()).append("\n");
+        }
     }
 
     public boolean getSplitStatementsValue(ChangeSet changeSet) {

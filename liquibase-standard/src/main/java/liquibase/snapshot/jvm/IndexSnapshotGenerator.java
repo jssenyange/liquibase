@@ -4,6 +4,7 @@ import liquibase.database.AbstractJdbcDatabase;
 import liquibase.database.Database;
 import liquibase.database.core.*;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
+import liquibase.diff.output.changelog.portable.ConstraintOptions;
 import liquibase.exception.DatabaseException;
 import liquibase.snapshot.CachedRow;
 import liquibase.snapshot.DatabaseSnapshot;
@@ -273,6 +274,11 @@ public class IndexSnapshotGenerator extends JdbcSnapshotGenerator {
                         returnIndex.setAttribute("incrementalStatistics", row.get("IS_INCREMENTAL"));
                         returnIndex.setAttribute("allowRowLocks", row.get("ALLOW_ROW_LOCKS"));
                         returnIndex.setAttribute("allowPageLocks", row.get("ALLOW_PAGE_LOCKS"));
+                    }
+
+                    if (database instanceof MSSQLDatabase || database instanceof AbstractPostgresDatabase) {
+                        // here it is the condition on the rows in the index
+                        returnIndex.setAttribute(ConstraintOptions.FILTER, StringUtil.trimToNull(row.getString("FILTER_CONDITION")));
                     }
 
                     foundIndexes.put(correctedIndexName, returnIndex);
